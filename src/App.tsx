@@ -85,6 +85,7 @@ const NAV_ITEMS: Array<{
 
 export default function App() {
   const [activeView, setActiveView] = useState<WorkspaceView>('studio');
+  const [showVaultPrompt, setShowVaultPrompt] = useState(false);
   const [entryStage, setEntryStage] = useState<'welcome' | 'connect' | 'studio'>(() => localStorage.getItem('omnivox_onboarding_complete') === 'yes' ? 'studio' : 'welcome');
 
   const [activeResult, setActiveResult] = useState<OmniVoxResult | null>(null);
@@ -198,7 +199,7 @@ export default function App() {
       .join('\n');
   }, [activeResult]);
 
-  if (entryStage === 'welcome') return <WelcomeScreen onConnect={() => { localStorage.setItem('omnivox_onboarding_complete', 'yes'); setEntryStage('studio'); setActiveView('studio'); }} />;
+  if (entryStage === 'welcome') return <WelcomeScreen onConnect={() => setEntryStage('connect')} />;
 
   if (entryStage === 'connect') {
     return (
@@ -246,12 +247,25 @@ export default function App() {
             onLogToQc={handleLogResultToQc}
             prefillInput={studioPrefill}
             onPrefillConsumed={() => setStudioPrefill(null)}
+            onUnlockRequired={() => setShowVaultPrompt(true)}
           />
         </div>
       </main>
 
+      {showVaultPrompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#061D2A]/75 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Unlock provider key">
+          <div className="relative max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-gradient-to-br from-[#F1FAFC] to-white p-3 shadow-2xl sm:p-6">
+            <button type="button" onClick={() => setShowVaultPrompt(false)} aria-label="Close provider setup" className="absolute right-4 top-4 z-10 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Close</button>
+            <div className="mb-4 pr-16">
+              <p className="text-xs font-bold uppercase tracking-widest text-cyan-700">One-time unlock</p>
+              <h2 className="mt-1 text-xl font-extrabold text-[#062430]">Unlock your saved provider key</h2>
+              <p className="mt-1 text-sm text-slate-600">Your Studio and transcript remain here. Unlock only the key needed for processing.</p>
+            </div>
+            <AIProviderSettings onContinue={() => setShowVaultPrompt(false)} />
+          </div>
+        </div>
+      )}
 
-      </div>
 
     </div>
   );
