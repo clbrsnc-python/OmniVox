@@ -13,6 +13,7 @@ import {
   saveProviderKey,
   listConfiguredProviders,
   removeProviderKey,
+  clearActiveVaultEncryptionKey,
 } from '../utils/secureKeyVault.ts';
 
 export default function AIProviderSettings() {
@@ -115,6 +116,7 @@ export default function AIProviderSettings() {
   }
 
   function handleLock() {
+    clearActiveVaultEncryptionKey();
     setEncryptionKey(null);
     setApiKey('');
     setPassphrase('');
