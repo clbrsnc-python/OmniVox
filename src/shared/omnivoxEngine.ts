@@ -354,6 +354,7 @@ export async function transcribeAudioWithSafeguards(
     audioProvider?: 'gemini' | 'groq' | 'openai';
     audioModel?: string;
     textModel?: string;
+    textAi?: GoogleGenAI;
   }
 ): Promise<OmniVoxResult> {
   const cleanMime = (params.mimeType || 'audio/mp3').split(';')[0].trim();
@@ -402,7 +403,7 @@ STRICT SCRIPT RULES:
     );
   }
 
-  const structured = await runStructuredOmniVoxPipeline(ai, {
+  const structured = await runStructuredOmniVoxPipeline(params.textAi || ai, {
     sourceTranscript: rawAsrTranscript,
     mode: params.mode,
     languageMode: params.languageMode,
