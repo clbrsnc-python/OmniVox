@@ -22,6 +22,8 @@ import {
   X,
 } from 'lucide-react';
 import { SAMPLE_PRESETS } from '../data/dossierData.ts';
+import { AI_PROVIDERS, type AIProvider } from '../types/aiProviders.ts';
+import { getActiveVaultEncryptionKey, getProviderKey } from '../utils/secureKeyVault.ts';
 import type {
   AskGuardrailResponse,
   LanguageMode,
@@ -75,6 +77,18 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   const [userRole, setUserRole] = useState<UserRole>('Faculty');
   const [languageMode, setLanguageMode] = useState<LanguageMode>('Mixed (Bengali+Eng)');
   const [transcriptMode, setTranscriptMode] = useState<TranscriptMode>('Clean');
+  const [textProvider, setTextProvider] = useState<AIProvider | ''>(() => (localStorage.getItem('omnivox_text_provider') as AIProvider) || '');
+  const [audioProvider, setAudioProvider] = useState<Exclude<AIProvider, 'claude'> | ''>(() => (localStorage.getItem('omnivox_audio_provider') as Exclude<AIProvider, 'claude'>) || '');
+  const [textModel, setTextModel] = useState(() => localStorage.getItem('omnivox_text_model') || '');
+  const [audioModel, setAudioModel] = useState(() => localStorage.getItem('omnivox_audio_model') || '');
+
+  const obtainProviderKey = async (provider: AIProvider): Promise<string> => {
+    const encryptionKey = getActiveVaultEncryptionKey();
+    if (!encryptionKey) throw new Error('Unlock your API key vault in AI Provider Settings first.');
+    const key = await getProviderKey(provider, encryptionKey);
+    if (!key) throw new Error(`No ${AI_PROVIDERS[provider].name} API key is saved in this browser. Connect it in AI Provider Settings.`);
+    return key;
+  };
 
   // Text input state
   const [rawText, setRawText] = useState<string>(SAMPLE_PRESETS[0].text);
@@ -286,11 +300,16 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           setIsProcessing(false);
           return;
         }
+        if (!textProvider) throw new Error('Choose a text provider in the provider selector below.');
+        const key = await obtainProviderKey(textProvider);
+        const chosenModel = textModel || AI_PROVIDERS[textProvider].defaultTextModel;
         setProcessingStage('Applying OmniVox RTCF rules and Bengali Unicode safeguards...');
         const res = await fetch('/api/omnivox/process-text', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-OmniVox-Provider-Key': key },
           body: JSON.stringify({
+            provider: textProvider,
+            model: chosenModel,
             text: rawText,
             mode: transcriptMode,
             languageMode,
@@ -314,9 +333,13 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           return;
         }
 
-        setProcessingStage(
-          'Stage 1/2: Transcribing speech with Bengali Unicode script lock · Stage 2/2: Structuring bilingual output...'
-        );
+        if (!audioProvider) throw new Error('Choose an audio provider in the provider selector below.');
+        if (!textProvider) throw new Error('Choose a text provider for structuring the transcript.');
+        const audioKey = await obtainProviderKey(audioProvider);
+        const textKey = await obtainProviderKey(textProvider);
+        const chosenAudioModel = audioModel || AI_PROVIDERS[audioProvider].defaultAudioModel || '';
+        const chosenTextModel = textModel || AI_PROVIDERS[textProvider].defaultTextModel;
+        setProcessingStage('Stage 1/2: Transcribing speech · Stage 2/2: Structuring bilingual output...');
         const formData = new FormData();
         const filename =
           inputTab === 'audio' && selectedFile
@@ -328,9 +351,14 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
         formData.append('userRole', userRole);
         formData.append('sourceType', inputTab === 'audio' ? 'audio' : 'recording');
         formData.append('durationSeconds', String(duration));
+        formData.append('audioProvider', audioProvider);
+        formData.append('audioModel', chosenAudioModel);
+        formData.append('textProvider', textProvider);
+        formData.append('textModel', chosenTextModel);
 
         const res = await fetch('/api/omnivox/process-audio', {
           method: 'POST',
+          headers: { 'X-OmniVox-Provider-Key': audioKey, 'X-OmniVox-Text-Key': textKey },
           body: formData,
         });
         const data = await res.json();
@@ -370,10 +398,15 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           : seg
       );
 
+      if (!textProvider) throw new Error('Choose a text provider in the provider selector below.');
+      const key = await obtainProviderKey(textProvider);
+      const chosenModel = textModel || AI_PROVIDERS[textProvider].defaultTextModel;
       const res = await fetch('/api/omnivox/sync-edit', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-OmniVox-Provider-Key': key },
         body: JSON.stringify({
+          provider: textProvider,
+          model: chosenModel,
           originalSegments: nextOriginal,
           englishSegments: result.englishSegments,
           editedIndex: editingIndex,
@@ -415,10 +448,13 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
       const context = result.originalSegments
         .map((s) => `[${s.timestamp}] ${s.speaker}: ${s.text}`)
         .join('\n');
+      if (!textProvider) throw new Error('Choose a text provider in the provider selector below.');
+      const key = await obtainProviderKey(textProvider);
+      const chosenModel = textModel || AI_PROVIDERS[textProvider].defaultTextModel;
       const res = await fetch('/api/omnivox/ask', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: q, transcriptContext: context }),
+        headers: { 'Content-Type': 'application/json', 'X-OmniVox-Provider-Key': key },
+        body: JSON.stringify({ provider: textProvider, model: chosenModel, question: q, transcriptContext: context }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Guardrail query failed.');
@@ -479,6 +515,31 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
   return (
     <div className="space-y-5">
+      <section className="no-print rounded-xl border border-cyan-200 bg-cyan-50/60 p-3.5">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-slate-800">Your AI providers</h3>
+          <span className="text-[11px] text-slate-500">Uses your saved API keys</span>
+        </div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">Text AI · processing, Edit Sync & Ask</label>
+            <select value={textProvider} onChange={(e) => { const p = e.target.value as AIProvider | ''; setTextProvider(p); localStorage.setItem('omnivox_text_provider', p); setTextModel(p ? AI_PROVIDERS[p].defaultTextModel : ''); localStorage.setItem('omnivox_text_model', p ? AI_PROVIDERS[p].defaultTextModel : ''); }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+              <option value="">Choose text provider</option>
+              {Object.values(AI_PROVIDERS).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            {textProvider && <input aria-label="Text model" value={textModel} onChange={(e) => { setTextModel(e.target.value); localStorage.setItem('omnivox_text_model', e.target.value); }} placeholder={AI_PROVIDERS[textProvider].defaultTextModel} className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">Audio AI · transcription</label>
+            <select value={audioProvider} onChange={(e) => { const p = e.target.value as Exclude<AIProvider, 'claude'> | ''; setAudioProvider(p); localStorage.setItem('omnivox_audio_provider', p); setAudioModel(p ? AI_PROVIDERS[p].defaultAudioModel || '' : ''); localStorage.setItem('omnivox_audio_model', p ? AI_PROVIDERS[p].defaultAudioModel || '' : ''); }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+              <option value="">Choose audio provider</option>
+              {(['gemini', 'groq', 'openai'] as const).map((id) => <option key={id} value={id}>{AI_PROVIDERS[id].name}</option>)}
+            </select>
+            {audioProvider && <input aria-label="Audio model" value={audioModel} onChange={(e) => { setAudioModel(e.target.value); localStorage.setItem('omnivox_audio_model', e.target.value); }} placeholder={AI_PROVIDERS[audioProvider].defaultAudioModel} className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
+          </div>
+        </div>
+        <p className="mt-2 text-[11px] leading-4 text-slate-600">Unlock your vault in AI Provider Settings before processing. Provider choices are saved in this browser; model IDs can be edited if your provider account uses a different model.</p>
+      </section>
       {/* 3 Compact Interactive Input Mode Cards */}
       <div
         className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 no-print"
