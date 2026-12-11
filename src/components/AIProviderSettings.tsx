@@ -13,7 +13,6 @@ import {
   saveProviderKey,
   listConfiguredProviders,
   removeProviderKey,
-  destroyVault,
 } from '../utils/secureKeyVault.ts';
 
 export default function AIProviderSettings() {
@@ -186,29 +185,6 @@ export default function AIProviderSettings() {
     }
   }
 
-  async function handleDeleteEmptyVault() {
-    if (configuredProviders.length > 0) {
-      setError('Remove all provider keys before deleting the vault.');
-      return;
-    }
-
-    const confirmed = window.confirm(
-      'Delete this empty vault? This cannot be undone.'
-    );
-
-    if (!confirmed) return;
-
-    try {
-      await destroyVault();
-      setEncryptionKey(null);
-      setHasVault(false);
-      setConfiguredProviders([]);
-      setMessage('The empty vault has been deleted. You can create a new vault.');
-      clearMessages();
-    } catch {
-      setError('Unable to delete the vault.');
-    }
-  }
 
   if (loading) {
     return (
@@ -532,7 +508,7 @@ export default function AIProviderSettings() {
           <li>Your master passphrase is not stored by this component.</li>
           <li>Forgetting the passphrase means the saved keys cannot be recovered.</li>
           <li>Clearing browser site data may permanently erase the saved vault.</li>
-          <li>When provider processing is implemented, the selected key must be sent to the backend over HTTPS for the provider request. The backend must not save or log it.</li>
+          <li>Provider verification sends the key to OmniVox over HTTPS temporarily. The verification endpoint does not save the key or return it.</li>
           <li>Saving a key here does not yet connect that provider to Voice Studio.</li>
         </ul>
       </div>
