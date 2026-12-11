@@ -255,19 +255,24 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
             Choose a provider
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-            Connect your own AI provider accounts. OmniVox will not use an
-            owner-funded default API key.
+            Select a service and connect your own key. No shared or owner-funded key is used.
           </p>
         </div>
 
         <span
           className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
-            isUnlocked
+            isUnlocked && configuredProviders.length > 0
               ? 'bg-emerald-100 text-emerald-800'
-              : 'bg-slate-100 text-slate-700'
+              : configuredProviders.length > 0
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-slate-100 text-slate-700'
           }`}
         >
-          {isUnlocked ? 'Connected' : 'Not connected'}
+          {isUnlocked && configuredProviders.length > 0
+            ? 'Ready to use'
+            : configuredProviders.length > 0
+              ? `${configuredProviders.length} key(s) saved · locked`
+              : 'No key saved yet'}
         </span>
       </div>
 
