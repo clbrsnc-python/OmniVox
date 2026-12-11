@@ -314,7 +314,9 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
         }
         if (!textProvider) throw new Error('Choose a text provider in the provider selector below.');
         const key = await obtainProviderKey(textProvider);
-        const chosenModel = await selectAvailableModel(textProvider, 'text', key);\n        setTextModel(chosenModel);\n        localStorage.setItem('omnivox_text_model', chosenModel);
+        const chosenModel = await selectAvailableModel(textProvider, 'text', key);
+        setTextModel(chosenModel);
+        localStorage.setItem('omnivox_text_model', chosenModel);
         setProcessingStage('Applying OmniVox RTCF rules and Bengali Unicode safeguards...');
         const res = await fetch('/api/omnivox/process-text', {
           method: 'POST',
@@ -349,8 +351,12 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
         if (!textProvider) throw new Error('Choose a text provider for structuring the transcript.');
         const audioKey = await obtainProviderKey(audioProvider);
         const textKey = await obtainProviderKey(textProvider);
-        const chosenAudioModel = await selectAvailableModel(audioProvider, 'audio', audioKey);\n        setAudioModel(chosenAudioModel);\n        localStorage.setItem('omnivox_audio_model', chosenAudioModel);
-        const chosenTextModel = await selectAvailableModel(textProvider, 'text', textKey);\n        setTextModel(chosenTextModel);\n        localStorage.setItem('omnivox_text_model', chosenTextModel);
+        const chosenAudioModel = await selectAvailableModel(audioProvider, 'audio', audioKey);
+        setAudioModel(chosenAudioModel);
+        localStorage.setItem('omnivox_audio_model', chosenAudioModel);
+        const chosenTextModel = await selectAvailableModel(textProvider, 'text', textKey);
+        setTextModel(chosenTextModel);
+        localStorage.setItem('omnivox_text_model', chosenTextModel);
         setProcessingStage('Stage 1/2: Transcribing speech · Stage 2/2: Structuring bilingual output...');
         const formData = new FormData();
         const filename =
@@ -412,7 +418,9 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
       if (!textProvider) throw new Error('Choose a text provider in the provider selector below.');
       const key = await obtainProviderKey(textProvider);
-      const chosenModel = await selectAvailableModel(textProvider, 'text', key);\n        setTextModel(chosenModel);\n        localStorage.setItem('omnivox_text_model', chosenModel);
+      const chosenModel = await selectAvailableModel(textProvider, 'text', key);
+        setTextModel(chosenModel);
+        localStorage.setItem('omnivox_text_model', chosenModel);
       const res = await fetch('/api/omnivox/sync-edit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-OmniVox-Provider-Key': key },
@@ -462,7 +470,9 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
         .join('\n');
       if (!textProvider) throw new Error('Choose a text provider in the provider selector below.');
       const key = await obtainProviderKey(textProvider);
-      const chosenModel = await selectAvailableModel(textProvider, 'text', key);\n        setTextModel(chosenModel);\n        localStorage.setItem('omnivox_text_model', chosenModel);
+      const chosenModel = await selectAvailableModel(textProvider, 'text', key);
+        setTextModel(chosenModel);
+        localStorage.setItem('omnivox_text_model', chosenModel);
       const res = await fetch('/api/omnivox/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-OmniVox-Provider-Key': key },
