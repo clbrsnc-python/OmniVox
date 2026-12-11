@@ -12,7 +12,8 @@ const MAX_CF_AUDIO_BYTES = 25 * 1024 * 1024; // 25 MB safety cap for Workers mem
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
   try {
-    const ai = createOmniVoxAiClient(context.env.GEMINI_API_KEY);
+    const audioKey = context.request.headers.get('X-OmniVox-Provider-Key') || '';
+    const textKey = context.request.headers.get('X-OmniVox-Text-Key') || '';
     const formData = await context.request.formData();
 
     const audioEntry = formData.get('audio');
@@ -29,6 +30,16 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       | 'recording';
     const durationSeconds = Number(formData.get('durationSeconds') || 0);
     const sourceLabel = audioEntry.name || 'Voice_Clip.webm';
+    const audioProvider = String(formData.get('audioProvider') || '') as 'gemini' | 'groq' | 'openai';
+    const audioModel = String(formData.get('audioModel') || '');
+    const textProvider = String(formData.get('textProvider') || '') as 'gemini' | 'groq' | 'openai' | 'claude';
+    const textModel = String(formData.get('textModel') || '');
+
+    if (!audioKey || !textKey || !['gemini', 'groq', 'openai'].includes(audioProvider) || !['gemini', 'groq', 'openai', 'claude'].includes(textProvider) || !audioModel || !textModel) {
+      return jsonResponse({ error: 'Unlock your vault and select connected audio and text providers with models.' }, 401);
+    }
+    const ai = createOmniVoxAiClient(audioKey, audioProvider, audioModel);
+    const textAi = createOmniVoxAiClient(textKey, textProvider, textModel);
 
     if (durationSeconds > MAX_AUDIO_DURATION_SECONDS) {
       return jsonResponse(
@@ -65,7 +76,11 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       userRole,
       sourceLabel,
       sourceType,
-      groqApiKey: context.env.GROQ_API_KEY,
+      groqApiKey: audioKey,
+      audioProvider,
+      audioModel,
+      textAi,
+      textModel,
     });
 
     return jsonResponse(result, 200);

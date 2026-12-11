@@ -1,9 +1,11 @@
 export type TranscriptMode = 'Clean' | 'Verbatim';
 
 export type LanguageMode =
+  | 'English'
+  | 'Bengali'
+  | 'Hindi'
   | 'Mixed (Bengali+Eng)'
   | 'Bengali → English'
-  | 'English'
   | 'Hindi → English';
 
 export type UserRole =

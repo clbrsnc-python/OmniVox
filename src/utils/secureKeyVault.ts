@@ -13,6 +13,17 @@ const VAULT_ID = 'provider_keys_v1';
 const PBKDF2_ITERATIONS = 600_000;
 const AES_KEY_LENGTH = 256;
 
+// Kept only in this page's JavaScript memory; never written to browser storage.
+let activeVaultEncryptionKey: CryptoKey | null = null;
+
+export function getActiveVaultEncryptionKey(): CryptoKey | null {
+  return activeVaultEncryptionKey;
+}
+
+export function clearActiveVaultEncryptionKey(): void {
+  activeVaultEncryptionKey = null;
+}
+
 function toBase64(bytes: Uint8Array): string {
   let binary = '';
   bytes.forEach((byte) => {
@@ -200,15 +211,15 @@ export async function createVault(
 
   const key = await deriveEncryptionKey(passphrase, salt);
 
+  const verifier = await encryptValue('OmniVox secure vault verification', key);
+
   const vault: EncryptedKeyVault = {
     version: 1,
     salt: toBase64(salt),
+    verifier,
     entries: [],
     updatedAt: new Date().toISOString(),
   };
-
-  // Verify that the key derivation succeeded before storing the vault.
-  await encryptValue('OmniVox secure vault verification', key);
 
   await saveVault(vault);
 }
@@ -227,15 +238,24 @@ export async function unlockVault(
     fromBase64(vault.salt)
   );
 
-  // Authentication check: incorrect passphrases must fail.
-  if (vault.entries.length > 0) {
-    await decryptValue(
-      vault.entries[0].ciphertext,
-      vault.entries[0].iv,
+  // Verify the passphrase even when no provider keys have been saved.
+  if (vault.verifier) {
+    const verification = await decryptValue(
+      vault.verifier.ciphertext,
+      vault.verifier.iv,
       key
     );
+    if (verification !== 'OmniVox secure vault verification') {
+      throw new Error('Incorrect master passphrase.');
+    }
+  } else if (vault.entries.length > 0) {
+    // Backward compatibility for vaults created by the earlier prototype.
+    await decryptValue(vault.entries[0].ciphertext, vault.entries[0].iv, key);
+  } else {
+    throw new Error('This older empty vault cannot verify its passphrase. Delete it and create a new vault.');
   }
 
+  activeVaultEncryptionKey = key;
   return key;
 }
 

@@ -13,7 +13,7 @@ import {
   saveProviderKey,
   listConfiguredProviders,
   removeProviderKey,
-  destroyVault,
+  clearActiveVaultEncryptionKey,
 } from '../utils/secureKeyVault.ts';
 
 export default function AIProviderSettings() {
@@ -24,6 +24,8 @@ export default function AIProviderSettings() {
   const [passphrase, setPassphrase] = useState('');
   const [confirmPassphrase, setConfirmPassphrase] = useState('');
   const [apiKey, setApiKey] = useState('');
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState<AIProvider>('gemini');
 
   const [loading, setLoading] = useState(true);
@@ -101,16 +103,6 @@ export default function AIProviderSettings() {
 
     try {
       const providers = await listConfiguredProviders();
-
-      // The current vault implementation cannot validate a passphrase
-      // when the vault contains no provider keys.
-      if (providers.length === 0) {
-        setError(
-          'This vault has no saved provider keys, so the current vault version cannot verify the passphrase. Because there are no saved keys, you can delete this empty vault and create it again.'
-        );
-        return;
-      }
-
       const key = await unlockVault(passphrase);
 
       setEncryptionKey(key);
@@ -124,6 +116,7 @@ export default function AIProviderSettings() {
   }
 
   function handleLock() {
+    clearActiveVaultEncryptionKey();
     setEncryptionKey(null);
     setApiKey('');
     setPassphrase('');
@@ -137,25 +130,40 @@ export default function AIProviderSettings() {
     clearMessages();
 
     if (!encryptionKey) {
-      setError('Unlock your vault before saving a provider key.');
+      setError('Unlock your vault before connecting a provider.');
       return;
     }
 
-    if (!apiKey.trim()) {
+    const cleanKey = apiKey.trim();
+    if (!cleanKey) {
       setError('Enter an API key.');
       return;
     }
 
+    setIsVerifying(true);
     try {
-      await saveProviderKey(selectedProvider, apiKey, encryptionKey);
+      const response = await fetch('/api/omnivox/verify-provider', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: selectedProvider, apiKey: cleanKey }),
+        cache: 'no-store',
+      });
+      const result = await response.json() as { ok?: boolean; error?: string };
 
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || 'The provider could not verify this API key.');
+      }
+
+      await saveProviderKey(selectedProvider, cleanKey, encryptionKey);
       const providers = await listConfiguredProviders();
       setConfiguredProviders(providers);
-
       setApiKey('');
-      setMessage(`${AI_PROVIDERS[selectedProvider].name} API key saved in encrypted storage.`);
+      setShowApiKey(false);
+      setMessage(`${AI_PROVIDERS[selectedProvider].name} verified and saved in encrypted browser storage.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save the API key.');
+      setError(err instanceof Error ? err.message : 'Unable to verify this API key.');
+    } finally {
+      setIsVerifying(false);
     }
   }
 
@@ -179,29 +187,6 @@ export default function AIProviderSettings() {
     }
   }
 
-  async function handleDeleteEmptyVault() {
-    if (configuredProviders.length > 0) {
-      setError('Remove all provider keys before deleting the vault.');
-      return;
-    }
-
-    const confirmed = window.confirm(
-      'Delete this empty vault? This cannot be undone.'
-    );
-
-    if (!confirmed) return;
-
-    try {
-      await destroyVault();
-      setEncryptionKey(null);
-      setHasVault(false);
-      setConfiguredProviders([]);
-      setMessage('The empty vault has been deleted. You can create a new vault.');
-      clearMessages();
-    } catch {
-      setError('Unable to delete the vault.');
-    }
-  }
 
   if (loading) {
     return (
@@ -339,21 +324,7 @@ export default function AIProviderSettings() {
             </button>
           </form>
 
-          {configuredProviders.length === 0 && (
-            <div className="mt-4 border-t border-amber-200 pt-4">
-              <p className="text-xs leading-5 text-amber-900">
-                This empty vault cannot currently verify a passphrase. If you
-                have not saved any keys, you can delete it and create it again.
-              </p>
-              <button
-                type="button"
-                onClick={handleDeleteEmptyVault}
-                className="mt-3 text-sm font-semibold text-red-700 underline"
-              >
-                Delete empty vault
-              </button>
-            </div>
-          )}
+
         </div>
       )}
 
@@ -405,51 +376,75 @@ export default function AIProviderSettings() {
                 </select>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <p className="font-semibold text-slate-800">
-                  {AI_PROVIDERS[selectedProvider].name}
-                </p>
-                <p className="mt-1 text-sm text-slate-600">
-                  {AI_PROVIDERS[selectedProvider].description}
-                </p>
-                <p className="mt-2 text-xs text-slate-500">
-                  Capabilities: {AI_PROVIDERS[selectedProvider].capabilities.join(', ')}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-4 text-sm">
-                  <a
-                    href={AI_PROVIDERS[selectedProvider].website}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold text-cyan-700 underline"
-                  >
-                    Provider website
-                  </a>
+              <div className="rounded-xl border border-cyan-200 bg-cyan-50/50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold text-slate-800">
+                    Get your {AI_PROVIDERS[selectedProvider].name} API key
+                  </p>
                   <a
                     href={AI_PROVIDERS[selectedProvider].keyHelpUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="font-semibold text-cyan-700 underline"
+                    className="text-sm font-semibold text-cyan-800 underline"
                   >
-                    Get an API key
+                    Open official key page ↗
                   </a>
                 </div>
+                <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm leading-5 text-slate-700">
+                  {selectedProvider === 'gemini' && <>
+                    <li>Sign in to Google AI Studio.</li>
+                    <li>Open <strong>Get API key</strong> / API keys.</li>
+                    <li>Create a key, then copy it securely.</li>
+                  </>}
+                  {selectedProvider === 'groq' && <>
+                    <li>Sign in to the Groq Console.</li>
+                    <li>Open <strong>API Keys</strong> and choose Create API Key.</li>
+                    <li>Name the key, create it and copy it securely.</li>
+                  </>}
+                  {selectedProvider === 'openai' && <>
+                    <li>Sign in to the OpenAI API Platform.</li>
+                    <li>Open your project's <strong>API Keys</strong> settings.</li>
+                    <li>Create a secret key and copy it immediately.</li>
+                  </>}
+                  {selectedProvider === 'claude' && <>
+                    <li>Sign in to the Anthropic Console.</li>
+                    <li>Open <strong>Settings → API keys</strong>.</li>
+                    <li>Create a key and copy it securely.</li>
+                  </>}
+                </ol>
+                <p className="mt-3 text-xs leading-5 text-slate-600">
+                  API access may require billing and is subject to provider pricing and limits.
+                  OpenAI API usage is billed separately from a ChatGPT subscription.
+                </p>
+                <p className="mt-2 text-xs text-slate-500">
+                  Supports: {AI_PROVIDERS[selectedProvider].capabilities.join(' · ')}
+                </p>
               </div>
 
               <div>
                 <label htmlFor="provider-api-key" className="mb-1 block text-sm font-semibold text-slate-700">
                   API key
                 </label>
-                <input
-                  id="provider-api-key"
-                  type="password"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={apiKey}
-                  onChange={(event) => setApiKey(event.target.value)}
-                  required
-                  className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-                  placeholder="Paste your provider API key"
-                />
+                <div className="flex gap-2">
+                  <input
+                    id="provider-api-key"
+                    type={showApiKey ? 'text' : 'password'}
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={apiKey}
+                    onChange={(event) => setApiKey(event.target.value)}
+                    required
+                    className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+                    placeholder="Paste your provider API key"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowApiKey((visible) => !visible)}
+                    className="rounded-xl border border-slate-300 px-3 text-sm font-medium text-slate-700"
+                  >
+                    {showApiKey ? 'Hide' : 'Show'}
+                  </button>
+                </div>
                 <p className="mt-2 text-xs text-slate-500">
                   The key is encrypted before it is saved. It is not displayed
                   again after saving.
@@ -458,9 +453,10 @@ export default function AIProviderSettings() {
 
               <button
                 type="submit"
-                className="rounded-xl bg-cyan-700 px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-800"
+                disabled={isVerifying}
+                className="rounded-xl bg-cyan-700 px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-800 disabled:cursor-wait disabled:opacity-60"
               >
-                Save Encrypted API Key
+                {isVerifying ? 'Verifying with provider…' : 'Verify & Save Key'}
               </button>
             </form>
           </div>
@@ -514,8 +510,8 @@ export default function AIProviderSettings() {
           <li>Your master passphrase is not stored by this component.</li>
           <li>Forgetting the passphrase means the saved keys cannot be recovered.</li>
           <li>Clearing browser site data may permanently erase the saved vault.</li>
-          <li>When provider processing is implemented, the selected key must be sent to the backend over HTTPS for the provider request. The backend must not save or log it.</li>
-          <li>Saving a key here does not yet connect that provider to Voice Studio.</li>
+          <li>Provider verification sends the key to OmniVox over HTTPS temporarily. The verification endpoint does not save the key or return it.</li>
+          <li>After saving, the provider is available in Voice Studio while your vault is unlocked.</li>
         </ul>
       </div>
     </section>

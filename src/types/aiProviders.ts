@@ -85,6 +85,7 @@ export interface EncryptedProviderKey {
 export interface EncryptedKeyVault {
   version: 1;
   salt: string;
+  verifier?: { ciphertext: string; iv: string };
   entries: EncryptedProviderKey[];
   updatedAt: string;
 }
