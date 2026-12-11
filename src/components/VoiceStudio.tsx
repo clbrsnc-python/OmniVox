@@ -88,7 +88,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
     const encryptionKey = getActiveVaultEncryptionKey();
     if (!encryptionKey) {
       onUnlockRequired?.();
-      throw new Error('Unlock your saved provider key to continue. Your Studio data is not locked.');
+      throw new Error('Connect or unlock your provider key to continue. Your Studio data is not locked.');
     }
     const key = await getProviderKey(provider, encryptionKey);
     if (!key) throw new Error(`No ${AI_PROVIDERS[provider].name} API key is saved in this browser. Connect it in AI Provider Settings.`);
