@@ -801,10 +801,12 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                   onChange={(e) => setLanguageMode(e.target.value as LanguageMode)}
                   className="text-xs font-medium text-slate-800 bg-[#F7FBFD] border border-[#BBD6E0] rounded-lg px-3 py-2 focus:outline-none focus:border-[#1557C0]"
                 >
-                  <option value="Mixed (Bengali+Eng)">Mixed (Bengali+Eng)</option>
-                  <option value="Bengali → English">Bengali → English</option>
                   <option value="English">English</option>
-                  <option value="Hindi → English">Hindi → English</option>
+                  <option value="Bengali">বাংলা (Bengali)</option>
+                  <option value="Hindi">हिन्दी (Hindi)</option>
+                  <option value="Mixed (Bengali+Eng)">Bengali + English (Mixed)</option>
+                  <option value="Bengali → English">Bengali to English</option>
+                  <option value="Hindi → English">Hindi to English</option>
                 </select>
               </div>
 
