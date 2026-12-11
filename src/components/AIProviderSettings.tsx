@@ -405,51 +405,75 @@ export default function AIProviderSettings() {
                 </select>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <p className="font-semibold text-slate-800">
-                  {AI_PROVIDERS[selectedProvider].name}
-                </p>
-                <p className="mt-1 text-sm text-slate-600">
-                  {AI_PROVIDERS[selectedProvider].description}
-                </p>
-                <p className="mt-2 text-xs text-slate-500">
-                  Capabilities: {AI_PROVIDERS[selectedProvider].capabilities.join(', ')}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-4 text-sm">
-                  <a
-                    href={AI_PROVIDERS[selectedProvider].website}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold text-cyan-700 underline"
-                  >
-                    Provider website
-                  </a>
+              <div className="rounded-xl border border-cyan-200 bg-cyan-50/50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold text-slate-800">
+                    Get your {AI_PROVIDERS[selectedProvider].name} API key
+                  </p>
                   <a
                     href={AI_PROVIDERS[selectedProvider].keyHelpUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="font-semibold text-cyan-700 underline"
+                    className="text-sm font-semibold text-cyan-800 underline"
                   >
-                    Get an API key
+                    Open official key page ↗
                   </a>
                 </div>
+                <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm leading-5 text-slate-700">
+                  {selectedProvider === 'gemini' && <>
+                    <li>Sign in to Google AI Studio.</li>
+                    <li>Open <strong>Get API key</strong> / API keys.</li>
+                    <li>Create a key, then copy it securely.</li>
+                  </>}
+                  {selectedProvider === 'groq' && <>
+                    <li>Sign in to the Groq Console.</li>
+                    <li>Open <strong>API Keys</strong> and choose Create API Key.</li>
+                    <li>Name the key, create it and copy it securely.</li>
+                  </>}
+                  {selectedProvider === 'openai' && <>
+                    <li>Sign in to the OpenAI API Platform.</li>
+                    <li>Open your project's <strong>API Keys</strong> settings.</li>
+                    <li>Create a secret key and copy it immediately.</li>
+                  </>}
+                  {selectedProvider === 'claude' && <>
+                    <li>Sign in to the Anthropic Console.</li>
+                    <li>Open <strong>Settings → API keys</strong>.</li>
+                    <li>Create a key and copy it securely.</li>
+                  </>}
+                </ol>
+                <p className="mt-3 text-xs leading-5 text-slate-600">
+                  API access may require billing and is subject to provider pricing and limits.
+                  OpenAI API usage is billed separately from a ChatGPT subscription.
+                </p>
+                <p className="mt-2 text-xs text-slate-500">
+                  Supports: {AI_PROVIDERS[selectedProvider].capabilities.join(' · ')}
+                </p>
               </div>
 
               <div>
                 <label htmlFor="provider-api-key" className="mb-1 block text-sm font-semibold text-slate-700">
                   API key
                 </label>
-                <input
-                  id="provider-api-key"
-                  type="password"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={apiKey}
-                  onChange={(event) => setApiKey(event.target.value)}
-                  required
-                  className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-                  placeholder="Paste your provider API key"
-                />
+                <div className="flex gap-2">
+                  <input
+                    id="provider-api-key"
+                    type={showApiKey ? 'text' : 'password'}
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={apiKey}
+                    onChange={(event) => setApiKey(event.target.value)}
+                    required
+                    className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+                    placeholder="Paste your provider API key"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowApiKey((visible) => !visible)}
+                    className="rounded-xl border border-slate-300 px-3 text-sm font-medium text-slate-700"
+                  >
+                    {showApiKey ? 'Hide' : 'Show'}
+                  </button>
+                </div>
                 <p className="mt-2 text-xs text-slate-500">
                   The key is encrypted before it is saved. It is not displayed
                   again after saving.
