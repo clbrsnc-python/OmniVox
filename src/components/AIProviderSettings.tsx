@@ -359,21 +359,16 @@ interface AIProviderSettingsProps { onContinue?: () => void; }\n\nexport default
 
             <form onSubmit={handleSaveProviderKey} className="mt-4 space-y-4">
               <div>
-                <label htmlFor="provider-select" className="mb-1 block text-sm font-semibold text-slate-700">
-                  AI provider
-                </label>
-                <select
-                  id="provider-select"
-                  value={selectedProvider}
-                  onChange={(event) => setSelectedProvider(event.target.value as AIProvider)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-                >
+                <p className="mb-2 text-sm font-semibold text-slate-700">Choose your AI provider</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {Object.values(AI_PROVIDERS).map((provider) => (
-                    <option key={provider.id} value={provider.id}>
-                      {provider.name}
-                    </option>
+                    <button key={provider.id} type="button" onClick={() => setSelectedProvider(provider.id)} aria-pressed={selectedProvider === provider.id} className={`rounded-xl border p-3 text-left transition ${selectedProvider === provider.id ? 'border-cyan-600 bg-cyan-50 ring-2 ring-cyan-100' : 'border-slate-200 bg-white hover:border-cyan-300'}`}>
+                      <span className="block text-sm font-bold text-slate-900">{provider.name}</span>
+                      <span className="mt-1 block text-[11px] leading-4 text-slate-500">{provider.capabilities.join(' · ')}</span>
+                      <span className={`mt-2 block text-[10px] font-bold uppercase tracking-wide ${selectedProvider === provider.id ? 'text-cyan-800' : 'text-slate-400'}`}>{selectedProvider === provider.id ? 'Selected' : 'Choose'}</span>
+                    </button>
                   ))}
-                </select>
+                </div>
               </div>
 
               <div className="rounded-xl border border-cyan-200 bg-cyan-50/50 p-4">
