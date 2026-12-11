@@ -44,7 +44,8 @@ async function startServer() {
 
   app.post('/api/omnivox/process-audio', upload.single('audio'), async (req, res) => {
     try {
-      const ai = createOmniVoxAiClient(process.env.GEMINI_API_KEY);
+      const audioKey = String(req.headers['x-omnivox-provider-key'] || '');
+      const textKey = String(req.headers['x-omnivox-text-key'] || '');
       const file = req.file;
       if (!file) {
         return res.status(400).json({ error: 'No audio file uploaded.' });
@@ -58,6 +59,13 @@ async function startServer() {
         | 'recording';
       const durationSeconds = Number(req.body.durationSeconds || 0);
       const sourceLabel = file.originalname || 'Voice_Clip.webm';
+      const audioProvider = req.body.audioProvider as 'gemini' | 'groq' | 'openai';
+      const audioModel = String(req.body.audioModel || '');
+      const textProvider = req.body.textProvider as 'gemini' | 'groq' | 'openai' | 'claude';
+      const textModel = String(req.body.textModel || '');
+      if (!audioKey || !textKey || !['gemini', 'groq', 'openai'].includes(audioProvider) || !['gemini', 'groq', 'openai', 'claude'].includes(textProvider) || !audioModel || !textModel) return res.status(401).json({ error: 'Unlock your vault and select connected audio and text providers with models.' });
+      const ai = createOmniVoxAiClient(audioKey, audioProvider, audioModel);
+      const textAi = createOmniVoxAiClient(textKey, textProvider, textModel);
 
       if (durationSeconds > MAX_AUDIO_DURATION_SECONDS) {
         return res.json(
@@ -80,7 +88,11 @@ async function startServer() {
         userRole,
         sourceLabel,
         sourceType,
-        groqApiKey: process.env.GROQ_API_KEY,
+        groqApiKey: audioKey,
+        audioProvider,
+        audioModel,
+        textAi,
+        textModel,
       });
 
       return res.json(result);
@@ -92,14 +104,18 @@ async function startServer() {
 
   app.post('/api/omnivox/process-text', async (req, res) => {
     try {
-      const ai = createOmniVoxAiClient(process.env.GEMINI_API_KEY);
-      const { text, mode, languageMode, userRole, sourceLabel } = req.body as {
+      const { text, mode, languageMode, userRole, sourceLabel, provider, model } = req.body as {
         text?: string;
         mode?: TranscriptMode;
         languageMode?: LanguageMode;
         userRole?: UserRole;
         sourceLabel?: string;
+        provider?: 'gemini' | 'groq' | 'openai' | 'claude';
+        model?: string;
       };
+      const apiKey = String(req.headers['x-omnivox-provider-key'] || '');
+      if (!apiKey || !provider || !model) return res.status(401).json({ error: 'Unlock your API key vault and select a connected text provider and model.' });
+      const ai = createOmniVoxAiClient(apiKey, provider, model);
 
       if (!text || !text.trim()) {
         return res.status(400).json({ error: 'Please provide raw speech text or a transcript.' });
@@ -112,6 +128,7 @@ async function startServer() {
         userRole: userRole || 'Faculty',
         sourceLabel: sourceLabel || 'Raw_Transcript_Input.txt',
         sourceType: 'text',
+        model,
       });
 
       return res.json(result);
@@ -123,13 +140,17 @@ async function startServer() {
 
   app.post('/api/omnivox/sync-edit', async (req, res) => {
     try {
-      const ai = createOmniVoxAiClient(process.env.GEMINI_API_KEY);
       const body = req.body as {
         originalSegments: TranscriptSegment[];
         englishSegments: TranscriptSegment[];
         editedIndex: number;
         languageMode: LanguageMode;
+        provider?: 'gemini' | 'groq' | 'openai' | 'claude';
+        model?: string;
       };
+      const apiKey = String(req.headers['x-omnivox-provider-key'] || '');
+      if (!apiKey || !body.provider || !body.model) return res.status(401).json({ error: 'Unlock your API key vault and select a connected text provider and model.' });
+      const ai = createOmniVoxAiClient(apiKey, body.provider, body.model);
 
       if (
         !Array.isArray(body.originalSegments) ||
@@ -139,7 +160,7 @@ async function startServer() {
         return res.status(400).json({ error: 'Invalid segment edit payload.' });
       }
 
-      const synced = await runSyncEdit(ai, body);
+      const synced = await runSyncEdit(ai, { ...body, model: body.model });
       return res.json(synced);
     } catch (err) {
       const formatted = formatGeminiError(err);
@@ -149,17 +170,21 @@ async function startServer() {
 
   app.post('/api/omnivox/ask', async (req, res) => {
     try {
-      const ai = createOmniVoxAiClient(process.env.GEMINI_API_KEY);
-      const { question, transcriptContext } = req.body as {
+      const { question, transcriptContext, provider, model } = req.body as {
         question?: string;
         transcriptContext?: string;
+        provider?: 'gemini' | 'groq' | 'openai' | 'claude';
+        model?: string;
       };
+      const apiKey = String(req.headers['x-omnivox-provider-key'] || '');
+      if (!apiKey || !provider || !model) return res.status(401).json({ error: 'Unlock your API key vault and select a connected text provider and model.' });
+      const ai = createOmniVoxAiClient(apiKey, provider, model);
 
       if (!question || !question.trim()) {
         return res.status(400).json({ error: 'Please enter a question or test prompt.' });
       }
 
-      const answer = await runAskGuardrail(ai, { question, transcriptContext });
+      const answer = await runAskGuardrail(ai, { question, transcriptContext, model });
       return res.json(answer);
     } catch (err) {
       const formatted = formatGeminiError(err);
