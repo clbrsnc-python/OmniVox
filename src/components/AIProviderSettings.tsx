@@ -16,7 +16,9 @@ import {
   clearActiveVaultEncryptionKey,
 } from '../utils/secureKeyVault.ts';
 
-interface AIProviderSettingsProps { onContinue?: () => void; }\n\nexport default function AIProviderSettings({ onContinue }: AIProviderSettingsProps) {
+interface AIProviderSettingsProps { onContinue?: () => void; }
+
+export default function AIProviderSettings({ onContinue }: AIProviderSettingsProps) {
   const [hasVault, setHasVault] = useState(false);
   const [encryptionKey, setEncryptionKey] = useState<CryptoKey | null>(null);
   const [configuredProviders, setConfiguredProviders] = useState<AIProvider[]>([]);
@@ -496,7 +498,15 @@ interface AIProviderSettingsProps { onContinue?: () => void; }\n\nexport default
         </>
       )}
 
-      {isUnlocked && configuredProviders.length > 0 && onContinue && (\n        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">\n          <p className="text-sm font-semibold text-emerald-900">You’re connected. Your Studio is ready.</p>\n          <p className="mt-1 text-sm text-emerald-800">{configuredProviders.length} AI provider{configuredProviders.length === 1 ? '' : 's'} connected. You can add more later from settings.</p>\n          <button type="button" onClick={onContinue} className="mt-4 rounded-xl bg-[#087F8C] px-6 py-3 text-sm font-bold text-white hover:bg-[#066B76]">Enter OmniVox Studio →</button>\n        </div>\n      )}\n\n      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+      {isUnlocked && configuredProviders.length > 0 && onContinue && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+          <p className="text-sm font-semibold text-emerald-900">You’re connected. Your Studio is ready.</p>
+          <p className="mt-1 text-sm text-emerald-800">{configuredProviders.length} AI provider{configuredProviders.length === 1 ? '' : 's'} connected. You can add more later from settings.</p>
+          <button type="button" onClick={onContinue} className="mt-4 rounded-xl bg-[#087F8C] px-6 py-3 text-sm font-bold text-white hover:bg-[#066B76]">Enter OmniVox Studio →</button>
+        </div>
+      )}
+
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
         <h3 className="text-sm font-bold text-amber-900">
           Your keys, your control
         </h3>
