@@ -37,7 +37,7 @@ const PROVIDER_OVERVIEW: Record<AIProvider, ProviderOverview> = {
   groq: {
     logo: 'https://cdn.simpleicons.org/groq',
     context: 'Depends on the selected text model',
-    audio: '≈26 min per 25 MB upload at 128 kbps',
+    audio: '≈26 min per 25 MB file at 128 kbps',
     free: 'Free plan available',
     note: 'Minutes depend on audio format/bitrate. Groq publishes model-specific request limits; check your console for your account allowance.',
     usageUrl: 'https://console.groq.com/docs/speech-to-text',
@@ -45,7 +45,7 @@ const PROVIDER_OVERVIEW: Record<AIProvider, ProviderOverview> = {
   openai: {
     logo: 'https://cdn.simpleicons.org/openai',
     context: '≈1.05M tokens (GPT-4.1 mini)',
-    audio: '≈222 min per US$1 at $0.0045/min',
+    audio: '≈166 min per US$1 at $0.006/min',
     free: 'Pay-as-you-go API; no standard free quota',
     note: 'API billing is separate from ChatGPT. Audio estimate excludes text processing and taxes.',
     usageUrl: 'https://developers.openai.com/api/docs/pricing',
@@ -476,7 +476,7 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
                   </>}
                 </ol>
                 <p className="mt-3 text-xs leading-5 text-slate-600">
-                  API access may require billing and is subject to provider pricing and limits.
+                  API access is subject to provider pricing and limits. OpenAI API billing is separate from ChatGPT.
                   OpenAI API usage is billed separately from a ChatGPT subscription.
                 </p>
                 <p className="mt-2 text-xs text-slate-500">
