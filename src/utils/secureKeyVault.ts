@@ -13,6 +13,17 @@ const VAULT_ID = 'provider_keys_v1';
 const PBKDF2_ITERATIONS = 600_000;
 const AES_KEY_LENGTH = 256;
 
+// Kept only in this page's JavaScript memory; never written to browser storage.
+let activeVaultEncryptionKey: CryptoKey | null = null;
+
+export function getActiveVaultEncryptionKey(): CryptoKey | null {
+  return activeVaultEncryptionKey;
+}
+
+export function clearActiveVaultEncryptionKey(): void {
+  activeVaultEncryptionKey = null;
+}
+
 function toBase64(bytes: Uint8Array): string {
   let binary = '';
   bytes.forEach((byte) => {
@@ -244,6 +255,7 @@ export async function unlockVault(
     throw new Error('This older empty vault cannot verify its passphrase. Delete it and create a new vault.');
   }
 
+  activeVaultEncryptionKey = key;
   return key;
 }
 
