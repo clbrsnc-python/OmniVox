@@ -50,6 +50,7 @@ interface VoiceStudioProps {
     sourceLabel: string;
   } | null;
   onPrefillConsumed?: () => void;
+  onUnlockRequired?: () => void;
 }
 
 type InputTab = 'audio' | 'record' | 'text';
@@ -72,6 +73,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   onLogToQc,
   prefillInput,
   onPrefillConsumed,
+  onUnlockRequired,
 }) => {
   const [inputTab, setInputTab] = useState<InputTab>('text');
   const [userRole, setUserRole] = useState<UserRole>('Faculty');
@@ -84,7 +86,10 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
   const obtainProviderKey = async (provider: AIProvider): Promise<string> => {
     const encryptionKey = getActiveVaultEncryptionKey();
-    if (!encryptionKey) throw new Error('Unlock your API key vault in AI Provider Settings first.');
+    if (!encryptionKey) {
+      onUnlockRequired?.();
+      throw new Error('Unlock your saved provider key to continue. Your Studio data is not locked.');
+    }
     const key = await getProviderKey(provider, encryptionKey);
     if (!key) throw new Error(`No ${AI_PROVIDERS[provider].name} API key is saved in this browser. Connect it in AI Provider Settings.`);
     return key;
@@ -538,7 +543,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
             {audioProvider && <input aria-label="Audio model" value={audioModel} onChange={(e) => { setAudioModel(e.target.value); localStorage.setItem('omnivox_audio_model', e.target.value); }} placeholder={AI_PROVIDERS[audioProvider].defaultAudioModel} className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
           </div>
         </div>
-        <p className="mt-2 text-[11px] leading-4 text-slate-600">Unlock your vault in AI Provider Settings before processing. Provider choices are saved in this browser; model IDs can be edited if your provider account uses a different model.</p>
+        <p className="mt-2 text-[11px] leading-4 text-slate-600">Provider keys are saved securely on this device. Your Studio remains available without unlocking; you will only be asked to unlock a saved key when you process content.</p>
       </section>
       {/* 3 Compact Interactive Input Mode Cards */}
       <div
