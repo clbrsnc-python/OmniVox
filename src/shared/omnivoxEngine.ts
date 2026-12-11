@@ -623,7 +623,7 @@ Surrounding context (for pronoun/term consistency only):
 ${originalSegments.map((s) => `[${s.timestamp}] ${s.speaker}: ${s.text}`).join('\n')}`;
 
   const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
+    model: params.model || 'gemini-2.5-flash',
     contents: syncPrompt,
     config: {
       systemInstruction:
@@ -710,7 +710,7 @@ HARD REFUSAL & THREE-PART ESCALATION RULES:
    - Whenever responding in Bengali or handling a mid-chat switch to Bengali, write clean Standard Bengali Unicode script (প্রমিত বাংলা লিপি) — NEVER Romanized Bengali and NEVER Devanagari. Keep English translations clearly separated if bilingual output is requested.`;
 
   const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
+    model: params.model || 'gemini-2.5-flash',
     contents: `Transcript Context:
 """
 ${params.transcriptContext || '[No active transcript provided]'}
