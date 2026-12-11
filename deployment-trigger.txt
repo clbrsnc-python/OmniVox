@@ -1,1 +1,1 @@
-This file exists only to trigger a fresh Cloudflare Pages deployment from the current main branch. It does not change OmniVox application behavior.
+Deployment trigger after OmniVox welcome and provider onboarding merge. No application behavior is changed by this file.
