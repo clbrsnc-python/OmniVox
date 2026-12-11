@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { SAMPLE_PRESETS } from '../data/dossierData.ts';
 import { AI_PROVIDERS, type AIProvider } from '../types/aiProviders.ts';
-import { getActiveVaultEncryptionKey, getProviderKey } from '../utils/secureKeyVault.ts';
+import { getProviderKey } from '../utils/secureKeyVault.ts';
 import type {
   AskGuardrailResponse,
   LanguageMode,
@@ -85,13 +85,9 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   const [audioModel, setAudioModel] = useState(() => localStorage.getItem('omnivox_audio_model') || '');
 
   const obtainProviderKey = async (provider: AIProvider): Promise<string> => {
-    const encryptionKey = getActiveVaultEncryptionKey();
-    if (!encryptionKey) {
-      onUnlockRequired?.();
-      throw new Error('Connect or unlock your provider key to continue. Your Studio data is not locked.');
-    }
-    const key = await getProviderKey(provider, encryptionKey);
-    if (!key) throw new Error(`No ${AI_PROVIDERS[provider].name} API key is saved in this browser. Connect it in AI Provider Settings.`);
+    const key = await getProviderKey(provider);
+    if (!key) onUnlockRequired?.();
+    if (!key) throw new Error(`Connect or autofill your ${AI_PROVIDERS[provider].name} API key in Provider Settings to continue.`);
     return key;
   };
 
