@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 
 import AIProviderSettings from './components/AIProviderSettings.tsx';
+import WelcomeScreen from './components/WelcomeScreen.tsx';
 import { GuardrailsRedTeam } from './components/GuardrailsRedTeam.tsx';
 import { IntakeQcSheet } from './components/IntakeQcSheet.tsx';
 import { OmniVoxLogo } from './components/OmniVoxLogo.tsx';
@@ -84,6 +85,7 @@ const NAV_ITEMS: Array<{
 
 export default function App() {
   const [activeView, setActiveView] = useState<WorkspaceView>('studio');
+  const [entryStage, setEntryStage] = useState<'welcome' | 'connect' | 'studio'>(() => localStorage.getItem('omnivox_onboarding_complete') === 'yes' ? 'studio' : 'welcome');
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
 
   const [activeResult, setActiveResult] = useState<OmniVoxResult | null>(null);
