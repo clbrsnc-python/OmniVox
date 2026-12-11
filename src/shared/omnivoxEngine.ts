@@ -173,9 +173,7 @@ function createProviderClient(apiKey: string, provider: OmniVoxProvider, model: 
         response = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model, max_tokens: 8192, system: system + schemaInstruction, messages: [{ role: 'user', content: prompt }] }) });
       } else {
         const base = provider === 'groq' ? 'https://api.groq.com/openai/v1' : 'https://api.openai.com/v1';
-        const responseFormat = provider === 'openai' && schema
-          ? { type: 'json_schema', json_schema: { name: 'omnivox_response', strict: true, schema } }
-          : { type: 'json_object' };
+        const responseFormat = { type: 'json_object' };
         response = await fetch(base + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + apiKey }, body: JSON.stringify({ model, temperature: 0.2, messages: [{ role: 'system', content: system + schemaInstruction }, { role: 'user', content: prompt }], response_format: responseFormat }) });
       }
       if (!response.ok) { const status = response.status; await response.body?.cancel().catch(() => undefined); throw new Error(provider + ' API request failed (' + status + '). Check model availability, API access and usage limits.'); }
