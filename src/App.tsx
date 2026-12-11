@@ -1,26 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ClipboardList,
-  Download,
-  FileCode2,
-  Menu,
-  Mic2,
-  Settings,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Settings } from 'lucide-react';
 
 import AIProviderSettings from './components/AIProviderSettings.tsx';
 import WelcomeScreen from './components/WelcomeScreen.tsx';
-import { GuardrailsRedTeam } from './components/GuardrailsRedTeam.tsx';
-import { IntakeQcSheet } from './components/IntakeQcSheet.tsx';
 import { OmniVoxLogo } from './components/OmniVoxLogo.tsx';
-import { PortableSkillHub } from './components/PortableSkillHub.tsx';
 import { VoiceStudio } from './components/VoiceStudio.tsx';
 
 import {
   INITIAL_QC_TRACKING_ROWS,
-  PORTABLE_SKILL_MD,
   SUBMISSION_CHECKLIST,
 } from './data/dossierData.ts';
 
@@ -33,58 +20,11 @@ import type {
   UserRole,
 } from './types/omnivox.ts';
 
-import { downloadUtf8File } from './utils/exporters.ts';
-
-type WorkspaceView =
-  | 'studio'
-  | 'intake'
-  | 'guardrails'
-  | 'skill'
-  | 'providers';
 
 const QC_STORAGE_KEY = 'omnivox_qc_tracking_rows_v1';
 const CHECKLIST_STORAGE_KEY = 'omnivox_submission_checklist_v1';
 
-const NAV_ITEMS: Array<{
-  id: WorkspaceView;
-  label: string;
-  breadcrumb: string;
-  icon: React.FC<{ className?: string }>;
-}> = [
-  {
-    id: 'studio',
-    label: 'Voice Studio',
-    breadcrumb: 'Voice Studio',
-    icon: Mic2,
-  },
-  {
-    id: 'intake',
-    label: 'Intake & QC Sheet',
-    breadcrumb: 'Intake & QC Sheet',
-    icon: ClipboardList,
-  },
-  {
-    id: 'guardrails',
-    label: 'Guardrails & Red-Team',
-    breadcrumb: 'Guardrails & Red-Team',
-    icon: ShieldCheck,
-  },
-  {
-    id: 'skill',
-    label: 'SKILL.md & Brief',
-    breadcrumb: 'SKILL.md & Capstone Brief',
-    icon: FileCode2,
-  },
-  {
-    id: 'providers',
-    label: 'AI Provider Settings',
-    breadcrumb: 'AI Provider Settings',
-    icon: Settings,
-  },
-];
-
 export default function App() {
-  const [activeView, setActiveView] = useState<WorkspaceView>('studio');
   const [showVaultPrompt, setShowVaultPrompt] = useState(false);
   const [entryStage, setEntryStage] = useState<'welcome' | 'connect' | 'studio'>(() => localStorage.getItem('omnivox_onboarding_complete') === 'yes' ? 'studio' : 'welcome');
 
@@ -186,20 +126,7 @@ export default function App() {
     setQcRows((prev) => [newRow, ...prev]);
   };
 
-  const activeTranscriptContext = useMemo(() => {
-    if (
-      !activeResult ||
-      activeResult.originalSegments.length === 0
-    ) {
-      return null;
-    }
-
-    return activeResult.originalSegments
-      .map((s) => `[${s.timestamp}] ${s.speaker}: ${s.text}`)
-      .join('\n');
-  }, [activeResult]);
-
-  if (entryStage === 'welcome') return <WelcomeScreen onConnect={() => setEntryStage('connect')} />;
+  if (entryStage === 'welcome') return <WelcomeScreen onConnect={() => { localStorage.setItem('omnivox_onboarding_complete', 'yes'); setEntryStage('connect'); }} />;
 
   if (entryStage === 'connect') {
     return (
@@ -211,7 +138,7 @@ export default function App() {
             <h1 className="mt-2 text-3xl font-extrabold">Connect a provider</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Choose a provider, follow the short guide, and save your own key. You can return to your Studio at any time.</p>
           </div>
-          <AIProviderSettings onContinue={() => { localStorage.setItem('omnivox_onboarding_complete', 'yes'); setEntryStage('studio'); setActiveView('studio'); }} />
+          <AIProviderSettings onContinue={() => { localStorage.setItem('omnivox_onboarding_complete', 'yes'); setEntryStage('studio'); }} />
         </div>
       </div>
     );
@@ -258,8 +185,8 @@ export default function App() {
             <button type="button" onClick={() => setShowVaultPrompt(false)} aria-label="Close provider setup" className="absolute right-4 top-4 z-10 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Close</button>
             <div className="mb-4 pr-16">
               <p className="text-xs font-bold uppercase tracking-widest text-cyan-700">One-time unlock</p>
-              <h2 className="mt-1 text-xl font-extrabold text-[#062430]">Unlock your saved provider key</h2>
-              <p className="mt-1 text-sm text-slate-600">Your Studio and transcript remain here. Unlock only the key needed for processing.</p>
+              <h2 className="mt-1 text-xl font-extrabold text-[#062430]">Manage your provider keys</h2>
+              <p className="mt-1 text-sm text-slate-600">Your Studio and transcript remain here. Unlock or add a saved key only when you need it.</p>
             </div>
             <AIProviderSettings onContinue={() => setShowVaultPrompt(false)} />
           </div>
