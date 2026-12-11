@@ -222,7 +222,7 @@ export default function App() {
 
       <header className="w-full min-h-20 bg-gradient-to-r from-[#C3E5EE] via-[#D4ECF4] to-[#C9E1F6] border-b border-[#8EC0D2] px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3 no-print">
         <OmniVoxLogo variant="banner" />
-        <button type="button" onClick={() => setEntryStage('connect')} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#1557C0] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#11469E] sm:px-5 sm:text-sm">
+        <button type="button" onClick={() => setShowVaultPrompt(true)} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#1557C0'] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#11469E] sm:px-5 sm:text-sm">
           <Settings className="h-4 w-4" /> Provider keys
         </button>
       </header>
