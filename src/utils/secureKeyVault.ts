@@ -200,15 +200,15 @@ export async function createVault(
 
   const key = await deriveEncryptionKey(passphrase, salt);
 
+  const verifier = await encryptValue('OmniVox secure vault verification', key);
+
   const vault: EncryptedKeyVault = {
     version: 1,
     salt: toBase64(salt),
+    verifier,
     entries: [],
     updatedAt: new Date().toISOString(),
   };
-
-  // Verify that the key derivation succeeded before storing the vault.
-  await encryptValue('OmniVox secure vault verification', key);
 
   await saveVault(vault);
 }
@@ -227,13 +227,21 @@ export async function unlockVault(
     fromBase64(vault.salt)
   );
 
-  // Authentication check: incorrect passphrases must fail.
-  if (vault.entries.length > 0) {
-    await decryptValue(
-      vault.entries[0].ciphertext,
-      vault.entries[0].iv,
+  // Verify the passphrase even when no provider keys have been saved.
+  if (vault.verifier) {
+    const verification = await decryptValue(
+      vault.verifier.ciphertext,
+      vault.verifier.iv,
       key
     );
+    if (verification !== 'OmniVox secure vault verification') {
+      throw new Error('Incorrect master passphrase.');
+    }
+  } else if (vault.entries.length > 0) {
+    // Backward compatibility for vaults created by the earlier prototype.
+    await decryptValue(vault.entries[0].ciphertext, vault.entries[0].iv, key);
+  } else {
+    throw new Error('This older empty vault cannot verify its passphrase. Delete it and create a new vault.');
   }
 
   return key;
