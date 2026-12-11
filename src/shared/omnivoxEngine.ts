@@ -200,17 +200,18 @@ export function formatGeminiError(err: unknown): { status: number; message: stri
   if (
     msg.includes('API_KEY_INVALID') ||
     msg.includes('PERMISSION_DENIED') ||
+    msg.includes('401') ||
     msg.includes('403')
   ) {
     return {
       status: 403,
-      message: 'Gemini API access was denied. Please check your GEMINI_API_KEY secret.',
+      message: 'The selected AI provider rejected the API key or denied access. Check the key, provider permissions and model access.',
     };
   }
   if (msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
     return {
       status: 429,
-      message: 'Gemini API quota limit reached. Please retry shortly or verify billing quota.',
+      message: 'The selected AI provider reported a quota or rate limit. Check provider usage and billing limits, then retry.',
     };
   }
   return { status: 500, message: `OmniVox processing error: ${msg}` };
