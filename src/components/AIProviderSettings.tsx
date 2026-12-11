@@ -14,7 +14,51 @@ import {
   listConfiguredProviders,
   removeProviderKey,
   clearActiveVaultEncryptionKey,
+  getActiveVaultEncryptionKey,
 } from '../utils/secureKeyVault.ts';
+
+interface ProviderOverview {
+  logo: string;
+  context: string;
+  audio: string;
+  free: string;
+  note: string;
+  usageUrl: string;
+}
+const PROVIDER_OVERVIEW: Record<AIProvider, ProviderOverview> = {
+  gemini: {
+    logo: 'https://cdn.simpleicons.org/google',
+    context: '1 million tokens (Gemini 2.5 Flash)',
+    audio: '≈500 minutes per request, theoretical context maximum',
+    free: 'Free tier available for selected models',
+    note: 'This is one-request context capacity, not a daily/monthly quota. Actual free request limits vary by model and region.',
+    usageUrl: 'https://ai.google.dev/gemini-api/docs/rate-limits',
+  },
+  groq: {
+    logo: 'https://cdn.simpleicons.org/groq',
+    context: 'Depends on the selected text model',
+    audio: '≈26 min per 25 MB file at 128 kbps',
+    free: 'Free plan available',
+    note: 'Minutes depend on audio format/bitrate. Groq publishes model-specific request limits; check your console for your account allowance.',
+    usageUrl: 'https://console.groq.com/docs/speech-to-text',
+  },
+  openai: {
+    logo: 'https://cdn.simpleicons.org/openai',
+    context: '≈1.05M tokens (GPT-4.1 mini)',
+    audio: '≈166 min per US$1 at $0.006/min',
+    free: 'Pay-as-you-go API; no standard free quota',
+    note: 'API billing is separate from ChatGPT. Audio estimate excludes text processing and taxes.',
+    usageUrl: 'https://developers.openai.com/api/docs/pricing',
+  },
+  claude: {
+    logo: 'https://cdn.simpleicons.org/anthropic',
+    context: '200K tokens (Claude Sonnet 4.5)',
+    audio: 'Text only · no audio transcription in OmniVox',
+    free: 'Pay-as-you-go API; no standard free quota',
+    note: 'Claude is available in OmniVox for text processing only.',
+    usageUrl: 'https://docs.anthropic.com/en/docs/about-claude/pricing',
+  },
+};
 
 interface AIProviderSettingsProps { onContinue?: () => void; }
 
@@ -40,6 +84,8 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
     try {
       const exists = await vaultExists();
       setHasVault(exists);
+      const activeKey = getActiveVaultEncryptionKey();
+      if (activeKey) setEncryptionKey(activeKey);
 
       if (exists) {
         const providers = await listConfiguredProviders();
@@ -111,7 +157,7 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
       setConfiguredProviders(providers);
       setPassphrase('');
 
-      setMessage('Your API key vault is unlocked.');
+      setMessage('Your saved API keys are unlocked for this browser session.');
     } catch {
       setError('Unable to unlock the vault. Check your master passphrase.');
     }
@@ -203,26 +249,64 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-cyan-700">
-            OmniVox · AI Configuration
+            YOUR PROVIDER CONNECTIONS
           </p>
           <h2 className="mt-2 text-2xl font-bold text-slate-900">
-            Connect your AI provider
+            Choose a provider
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-            Connect your own AI provider accounts. OmniVox will not use an
-            owner-funded default API key.
+            Select a service and connect your own key. No shared or owner-funded key is used.
           </p>
         </div>
 
         <span
           className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
-            isUnlocked
+            isUnlocked && configuredProviders.length > 0
               ? 'bg-emerald-100 text-emerald-800'
-              : 'bg-slate-100 text-slate-700'
+              : configuredProviders.length > 0
+                ? 'bg-amber-100 text-amber-800'
+                : 'bg-slate-100 text-slate-700'
           }`}
         >
-          {isUnlocked ? 'Connected' : 'Not connected'}
+          {isUnlocked && configuredProviders.length > 0
+            ? 'Ready to use'
+            : configuredProviders.length > 0
+              ? `${configuredProviders.length} key(s) saved · locked`
+              : 'No key saved yet'}
         </span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {Object.values(AI_PROVIDERS).map((provider) => {
+          const info = PROVIDER_OVERVIEW[provider.id];
+          const selected = selectedProvider === provider.id;
+          const connected = configuredProviders.includes(provider.id);
+          return (
+            <button key={provider.id} type="button" onClick={() => setSelectedProvider(provider.id)} aria-pressed={selected} className={`group rounded-2xl border p-4 text-left transition-all ${selected ? 'border-cyan-500 bg-cyan-50 shadow-lg shadow-cyan-900/10 ring-2 ring-cyan-100' : 'border-slate-200 bg-white hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md'}`}>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <img src={info.logo} alt="" className="h-9 w-9 rounded-xl bg-white p-1.5 shadow-sm" />
+                  <div>
+                    <p className="text-sm font-extrabold text-slate-900">{provider.name}</p>
+                    <p className="text-[10px] text-slate-500">{provider.capabilities.includes('audio-transcription') ? 'Audio + Text' : 'Text only'}</p>
+                  </div>
+                </div>
+                {connected && <span className="rounded-full bg-emerald-100 px-2 py-1 text-[9px] font-bold text-emerald-800">SAVED</span>}
+              </div>
+              <div className="mt-3 space-y-1.5">
+                <p className="text-[11px] font-bold text-cyan-800">{info.free}</p>
+                <p className="text-[11px] leading-4 text-slate-700"><strong>Context:</strong> {info.context}</p>
+                <p className="text-[11px] leading-4 text-slate-700"><strong>Audio estimate:</strong> {info.audio}</p>
+                <p className="text-[10px] leading-4 text-slate-500">{info.note}</p>
+              </div>
+              <p className={`mt-3 text-[10px] font-extrabold uppercase tracking-wider ${selected ? 'text-cyan-800' : 'text-slate-400'}`}>{selected ? 'Selected provider ✓' : 'Select provider →'}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-white/80 px-4 py-3 text-[11px] leading-5 text-slate-600">
+        <strong>How to read these estimates:</strong> context size is the maximum material a model can consider in one request, not a free monthly allowance. Audio-minute figures are based on published rate limits or token conversion and are indicative, not guaranteed. Provider limits can change and your account's dashboard is authoritative.
       </div>
 
       {message && (
@@ -335,10 +419,10 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4">
             <div>
               <p className="text-sm font-semibold text-slate-800">
-                Your provider connections are protected
+                Your saved API keys are protected
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Your saved API keys are available while this session is unlocked.
+                Your Studio stays accessible without this password. It is requested only when you need to unlock a saved key.
               </p>
             </div>
 
@@ -360,19 +444,6 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
             </p>
 
             <form onSubmit={handleSaveProviderKey} className="mt-4 space-y-4">
-              <div>
-                <p className="mb-2 text-sm font-semibold text-slate-700">Choose your AI provider</p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {Object.values(AI_PROVIDERS).map((provider) => (
-                    <button key={provider.id} type="button" onClick={() => setSelectedProvider(provider.id)} aria-pressed={selectedProvider === provider.id} className={`rounded-xl border p-3 text-left transition ${selectedProvider === provider.id ? 'border-cyan-600 bg-cyan-50 ring-2 ring-cyan-100' : 'border-slate-200 bg-white hover:border-cyan-300'}`}>
-                      <span className="block text-sm font-bold text-slate-900">{provider.name}</span>
-                      <span className="mt-1 block text-[11px] leading-4 text-slate-500">{provider.capabilities.join(' · ')}</span>
-                      <span className={`mt-2 block text-[10px] font-bold uppercase tracking-wide ${selectedProvider === provider.id ? 'text-cyan-800' : 'text-slate-400'}`}>{selectedProvider === provider.id ? 'Selected' : 'Choose'}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               <div className="rounded-xl border border-cyan-200 bg-cyan-50/50 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-semibold text-slate-800">
@@ -410,12 +481,13 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
                   </>}
                 </ol>
                 <p className="mt-3 text-xs leading-5 text-slate-600">
-                  API access may require billing and is subject to provider pricing and limits.
+                  API access is subject to provider pricing and limits. OpenAI API billing is separate from ChatGPT.
                   OpenAI API usage is billed separately from a ChatGPT subscription.
                 </p>
                 <p className="mt-2 text-xs text-slate-500">
                   Supports: {AI_PROVIDERS[selectedProvider].capabilities.join(' · ')}
                 </p>
+                <a href={PROVIDER_OVERVIEW[selectedProvider].usageUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-semibold text-cyan-800 underline">View official limits & pricing ↗</a>
               </div>
 
               <div>
@@ -516,7 +588,7 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
           <li>If you forget the private password, saved keys cannot be recovered.</li>
           <li>Clearing browser site data may permanently erase the saved vault.</li>
           <li>For verification and AI processing, the key is sent temporarily to OmniVox over HTTPS; it is not stored on the server.</li>
-          <li>After connecting, your provider is available in OmniVox while this session is unlocked.</li>
+          <li>The password protects API keys only; it does not store transcripts or workspace session data.</li>
         </ul>
       </div>
     </section>
