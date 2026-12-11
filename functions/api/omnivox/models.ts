@@ -29,11 +29,11 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   try {
     const response = await fetch(PROVIDER_ENDPOINTS[provider].url, {
       method: 'GET', headers: PROVIDER_ENDPOINTS[provider].headers(apiKey),
-      cache: 'no-store', signal: AbortSignal.timeout(15000),
+      cache: 'no-store',
     });
     if (!response.ok) {
       const status = response.status;
-      await response.body?.cancel().catch(() => undefined);
+      if (response.body) await response.body.cancel();
       const message = status === 401 || status === 403
         ? 'The provider rejected this API key or does not allow model listing.'
         : status === 429 ? 'The provider is rate-limiting model discovery. Try again shortly.'
