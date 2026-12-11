@@ -214,7 +214,7 @@ export function formatGeminiError(err: unknown): { status: number; message: stri
   if (msg.includes('NOT_FOUND') || msg.includes('404') || (msg.toLowerCase().includes('model') && msg.toLowerCase().includes('not found'))) {
     return {
       status: 400,
-      message: 'The selected model is unavailable for this API key. Open Your AI providers in OmniVox and enter a model ID enabled for your provider account. Check the provider's model list and select an available model ID.',
+      message: 'The selected model is unavailable for this API key. Open Your AI providers in OmniVox and enter a model ID enabled for your provider account. Check the model list for your provider and select an available model ID.',
     };
   }
   if (msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
