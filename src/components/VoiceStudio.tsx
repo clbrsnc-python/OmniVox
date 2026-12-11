@@ -81,8 +81,8 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   const [transcriptMode, setTranscriptMode] = useState<TranscriptMode>('Clean');
   const [textProvider, setTextProvider] = useState<AIProvider | ''>(() => (localStorage.getItem('omnivox_text_provider') as AIProvider) || '');
   const [audioProvider, setAudioProvider] = useState<Exclude<AIProvider, 'claude'> | ''>(() => (localStorage.getItem('omnivox_audio_provider') as Exclude<AIProvider, 'claude'>) || '');
-  const [textModel, setTextModel] = useState(() => localStorage.getItem('omnivox_text_model') || '');
-  const [audioModel, setAudioModel] = useState(() => localStorage.getItem('omnivox_audio_model') || '');
+  const [textModel, setTextModel] = useState(() => { const saved = localStorage.getItem('omnivox_text_model') || ''; return saved === 'gemini-2.5-flash' ? 'gemini-3.5-flash-lite' : saved; });
+  const [audioModel, setAudioModel] = useState(() => { const saved = localStorage.getItem('omnivox_audio_model') || ''; return saved === 'gemini-2.5-flash' ? 'gemini-3.5-flash-lite' : saved; });
 
   const obtainProviderKey = async (provider: AIProvider): Promise<string> => {
     const key = await getProviderKey(provider);
@@ -528,7 +528,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               <option value="">Choose text provider</option>
               {Object.values(AI_PROVIDERS).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            {textProvider && <input aria-label="Text model" value={textModel} onChange={(e) => { setTextModel(e.target.value); localStorage.setItem('omnivox_text_model', e.target.value); }} placeholder={AI_PROVIDERS[textProvider].defaultTextModel} className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
+            {textProvider && <input aria-label="Text model" value={textModel} onChange={(e) => { setTextModel(e.target.value); localStorage.setItem('omnivox_text_model', e.target.value); }} placeholder={AI_PROVIDERS[textProvider].defaultTextModel} aria-label="Text model ID (editable)" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">Audio AI · transcription</label>
@@ -536,10 +536,10 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               <option value="">Choose audio provider</option>
               {(['gemini', 'groq', 'openai'] as const).map((id) => <option key={id} value={id}>{AI_PROVIDERS[id].name}</option>)}
             </select>
-            {audioProvider && <input aria-label="Audio model" value={audioModel} onChange={(e) => { setAudioModel(e.target.value); localStorage.setItem('omnivox_audio_model', e.target.value); }} placeholder={AI_PROVIDERS[audioProvider].defaultAudioModel} className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
+            {audioProvider && <input aria-label="Audio model" value={audioModel} onChange={(e) => { setAudioModel(e.target.value); localStorage.setItem('omnivox_audio_model', e.target.value); }} placeholder={AI_PROVIDERS[audioProvider].defaultAudioModel} aria-label="Audio model ID (editable)" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
           </div>
         </div>
-        <p className="mt-2 text-[11px] leading-4 text-slate-600">Provider keys are saved securely on this device. Your Studio remains available without unlocking; you will only be asked to unlock a saved key when you process content.</p>
+        <p className="mt-2 text-[11px] leading-4 text-slate-600">Model IDs are editable. Use any model enabled for your API key; provider availability and billing are controlled by your provider.</p>
       </section>
       {/* 3 Compact Interactive Input Mode Cards */}
       <div
