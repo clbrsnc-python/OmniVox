@@ -164,10 +164,10 @@ function createProviderClient(apiKey: string, provider: OmniVoxProvider, model: 
         : Array.isArray(options.contents?.parts) ? options.contents.parts
         : Array.isArray(options.contents) ? options.contents
         : [];
-      const prompt = contentParts.map((part: any) => typeof part.text === 'string' ? part.text : '[Non-text input omitted by this text-only provider]').join('\\n');
+      const prompt = contentParts.map((part: any) => typeof part.text === 'string' ? part.text : '[Non-text input omitted by this text-only provider]').join('\n');
       const system = options.config?.systemInstruction || 'You are OmniVox. Follow the supplied instructions exactly.';
       const schema = options.config?.responseSchema ? convertSchema(options.config.responseSchema) : undefined;
-      const schemaInstruction = schema ? '\\nReturn only valid JSON matching this JSON Schema:\\n' + JSON.stringify(schema) : '';
+      const schemaInstruction = schema ? '\nReturn only valid JSON matching this JSON Schema:\n' + JSON.stringify(schema) : '';
       let response: Response;
       if (provider === 'claude') {
         response = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model, max_tokens: 8192, system: system + schemaInstruction, messages: [{ role: 'user', content: prompt }] }) });
