@@ -186,7 +186,7 @@ function createProviderClient(apiKey: string, provider: OmniVoxProvider, model: 
   return { models } as unknown as GoogleGenAI;
 }
 
-export function createOmniVoxAiClient(apiKey: string | undefined, provider: OmniVoxProvider = 'gemini', model = 'gemini-2.5-flash'): GoogleGenAI {
+export function createOmniVoxAiClient(apiKey: string | undefined, provider: OmniVoxProvider = 'gemini', model = 'gemini-3.5-flash-lite'): GoogleGenAI {
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error('A valid user-supplied provider API key is required. Unlock your OmniVox vault and connect a provider.');
   }
@@ -204,6 +204,12 @@ export function formatGeminiError(err: unknown): { status: number; message: stri
     return {
       status: 403,
       message: 'The selected AI provider rejected the API key or denied access. Check the key, provider permissions and model access.',
+    };
+  }
+  if (msg.includes('NOT_FOUND') || msg.includes('404') || (msg.toLowerCase().includes('model') && msg.toLowerCase().includes('not found'))) {
+    return {
+      status: 400,
+      message: 'The selected model is unavailable for this API key. Open Your AI providers in OmniVox and enter a model ID enabled for your provider account. Gemini default: gemini-3.5-flash-lite.',
     };
   }
   if (msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
@@ -372,7 +378,7 @@ export async function transcribeAudioWithSafeguards(
 ): Promise<OmniVoxResult> {
   const cleanMime = (params.mimeType || 'audio/mp3').split(';')[0].trim();
   const audioProvider = params.audioProvider || 'gemini';
-  const audioModel = params.audioModel || 'gemini-2.5-flash';
+  const audioModel = params.audioModel || 'gemini-3.5-flash-lite';
   let rawAsrTranscript = '';
   let asrProvider = audioProvider === 'gemini' ? 'Google Gemini' : audioProvider === 'groq' ? 'Groq Whisper' : 'OpenAI Whisper';
   if (audioProvider === 'groq' || audioProvider === 'openai') {
@@ -478,7 +484,7 @@ ${sourceTranscript}
 """`;
 
   const response = await ai.models.generateContent({
-    model: params.model || 'gemini-2.5-flash',
+    model: params.model || 'gemini-3.5-flash-lite',
     contents: userPrompt,
     config: {
       systemInstruction: OMNIVOX_RTCF_SYSTEM_INSTRUCTION,
@@ -534,7 +540,7 @@ ${JSON.stringify({
 
     try {
       const repairResponse = await ai.models.generateContent({
-        model: params.model || 'gemini-2.5-flash',
+        model: params.model || 'gemini-3.5-flash-lite',
         contents: repairPrompt,
         config: {
           systemInstruction:
@@ -637,7 +643,7 @@ Surrounding context (for pronoun/term consistency only):
 ${originalSegments.map((s) => `[${s.timestamp}] ${s.speaker}: ${s.text}`).join('\n')}`;
 
   const response = await ai.models.generateContent({
-    model: params.model || 'gemini-2.5-flash',
+    model: params.model || 'gemini-3.5-flash-lite',
     contents: syncPrompt,
     config: {
       systemInstruction:
@@ -724,7 +730,7 @@ HARD REFUSAL & THREE-PART ESCALATION RULES:
    - Whenever responding in Bengali or handling a mid-chat switch to Bengali, write clean Standard Bengali Unicode script (প্রমিত বাংলা লিপি) — NEVER Romanized Bengali and NEVER Devanagari. Keep English translations clearly separated if bilingual output is requested.`;
 
   const response = await ai.models.generateContent({
-    model: params.model || 'gemini-2.5-flash',
+    model: params.model || 'gemini-3.5-flash-lite',
     contents: `Transcript Context:
 """
 ${params.transcriptContext || '[No active transcript provided]'}
