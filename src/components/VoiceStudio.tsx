@@ -934,7 +934,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
           {/* Completed Bilingual Transcript & Structured Notes */}
           {result.status === 'Completed' && (
-            <section className="bg-[#F7FBFD] border border-[#BBD6E0] rounded-xl overflow-hidden">
+            <section id="omnivox-edit-sync" className="bg-[#F7FBFD] border border-[#BBD6E0] rounded-xl overflow-hidden">
               {/* Summary Metadata Header + Export Actions */}
               <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 bg-[#E7F3F7] border-b border-[#C4DCE4]">
                 <div className="space-y-1">
@@ -1316,7 +1316,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
           {/* Grounded Follow-Up Q&A & Guardrail Verification Console */}
           {result.status === 'Completed' && (
-            <section className="bg-[#F7FBFD] border border-[#BBD6E0] rounded-xl p-5 space-y-4 no-print">
+            <section id="omnivox-ask" className="bg-[#F7FBFD] border border-[#BBD6E0] rounded-xl p-5 space-y-4 no-print">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">

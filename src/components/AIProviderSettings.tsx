@@ -16,7 +16,9 @@ import {
   clearActiveVaultEncryptionKey,
 } from '../utils/secureKeyVault.ts';
 
-export default function AIProviderSettings() {
+interface AIProviderSettingsProps { onContinue?: () => void; }
+
+export default function AIProviderSettings({ onContinue }: AIProviderSettingsProps) {
   const [hasVault, setHasVault] = useState(false);
   const [encryptionKey, setEncryptionKey] = useState<CryptoKey | null>(null);
   const [configuredProviders, setConfiguredProviders] = useState<AIProvider[]>([]);
@@ -204,7 +206,7 @@ export default function AIProviderSettings() {
             OmniVox · AI Configuration
           </p>
           <h2 className="mt-2 text-2xl font-bold text-slate-900">
-            AI Provider Settings
+            Connect your AI provider
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
             Connect your own AI provider accounts. OmniVox will not use an
@@ -219,7 +221,7 @@ export default function AIProviderSettings() {
               : 'bg-slate-100 text-slate-700'
           }`}
         >
-          {isUnlocked ? 'Vault unlocked' : 'Vault locked'}
+          {isUnlocked ? 'Connected' : 'Not connected'}
         </span>
       </div>
 
@@ -244,7 +246,7 @@ export default function AIProviderSettings() {
       {!hasVault && (
         <div className="rounded-2xl border border-cyan-200 bg-cyan-50/60 p-5">
           <h3 className="text-lg font-bold text-slate-900">
-            Set up your secure key vault
+            A quick private setup
           </h3>
           <p className="mt-2 text-sm leading-6 text-slate-600">
             Create a master passphrase. It will be used to encrypt your
@@ -254,7 +256,7 @@ export default function AIProviderSettings() {
           <form onSubmit={handleCreateVault} className="mt-5 space-y-4">
             <div>
               <label htmlFor="vault-passphrase" className="mb-1 block text-sm font-semibold text-slate-700">
-                Master passphrase
+                Private vault password
               </label>
               <input
                 id="vault-passphrase"
@@ -271,7 +273,7 @@ export default function AIProviderSettings() {
 
             <div>
               <label htmlFor="confirm-passphrase" className="mb-1 block text-sm font-semibold text-slate-700">
-                Confirm master passphrase
+                Confirm private password
               </label>
               <input
                 id="confirm-passphrase"
@@ -289,7 +291,7 @@ export default function AIProviderSettings() {
               type="submit"
               className="rounded-xl bg-cyan-700 px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-800"
             >
-              Create Secure Vault
+              Continue
             </button>
           </form>
         </div>
@@ -298,10 +300,10 @@ export default function AIProviderSettings() {
       {hasVault && !isUnlocked && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5">
           <h3 className="text-lg font-bold text-slate-900">
-            Unlock your API key vault
+            Welcome back
           </h3>
           <p className="mt-2 text-sm leading-6 text-slate-600">
-            Enter the master passphrase you used when creating the vault.
+            Enter the private vault password you created for this device.
           </p>
 
           <form onSubmit={handleUnlock} className="mt-5 space-y-4">
@@ -320,7 +322,7 @@ export default function AIProviderSettings() {
               type="submit"
               className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800"
             >
-              Unlock Vault
+              Continue
             </button>
           </form>
 
@@ -333,10 +335,10 @@ export default function AIProviderSettings() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4">
             <div>
               <p className="text-sm font-semibold text-slate-800">
-                Secure vault active
+                Your provider connections are protected
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Your encryption key is held in application memory while unlocked.
+                Your saved API keys are available while this session is unlocked.
               </p>
             </div>
 
@@ -345,7 +347,7 @@ export default function AIProviderSettings() {
               onClick={handleLock}
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
             >
-              Lock Vault
+              Lock
             </button>
           </div>
 
@@ -359,21 +361,16 @@ export default function AIProviderSettings() {
 
             <form onSubmit={handleSaveProviderKey} className="mt-4 space-y-4">
               <div>
-                <label htmlFor="provider-select" className="mb-1 block text-sm font-semibold text-slate-700">
-                  AI provider
-                </label>
-                <select
-                  id="provider-select"
-                  value={selectedProvider}
-                  onChange={(event) => setSelectedProvider(event.target.value as AIProvider)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-                >
+                <p className="mb-2 text-sm font-semibold text-slate-700">Choose your AI provider</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {Object.values(AI_PROVIDERS).map((provider) => (
-                    <option key={provider.id} value={provider.id}>
-                      {provider.name}
-                    </option>
+                    <button key={provider.id} type="button" onClick={() => setSelectedProvider(provider.id)} aria-pressed={selectedProvider === provider.id} className={`rounded-xl border p-3 text-left transition ${selectedProvider === provider.id ? 'border-cyan-600 bg-cyan-50 ring-2 ring-cyan-100' : 'border-slate-200 bg-white hover:border-cyan-300'}`}>
+                      <span className="block text-sm font-bold text-slate-900">{provider.name}</span>
+                      <span className="mt-1 block text-[11px] leading-4 text-slate-500">{provider.capabilities.join(' · ')}</span>
+                      <span className={`mt-2 block text-[10px] font-bold uppercase tracking-wide ${selectedProvider === provider.id ? 'text-cyan-800' : 'text-slate-400'}`}>{selectedProvider === provider.id ? 'Selected' : 'Choose'}</span>
+                    </button>
                   ))}
-                </select>
+                </div>
               </div>
 
               <div className="rounded-xl border border-cyan-200 bg-cyan-50/50 p-4">
@@ -501,17 +498,25 @@ export default function AIProviderSettings() {
         </>
       )}
 
+      {isUnlocked && configuredProviders.length > 0 && onContinue && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+          <p className="text-sm font-semibold text-emerald-900">You’re connected. Your Studio is ready.</p>
+          <p className="mt-1 text-sm text-emerald-800">{configuredProviders.length} AI provider{configuredProviders.length === 1 ? '' : 's'} connected. You can add more later from settings.</p>
+          <button type="button" onClick={onContinue} className="mt-4 rounded-xl bg-[#087F8C] px-6 py-3 text-sm font-bold text-white hover:bg-[#066B76]">Enter OmniVox Studio →</button>
+        </div>
+      )}
+
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
         <h3 className="text-sm font-bold text-amber-900">
-          Important security information
+          Your keys, your control
         </h3>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-amber-900">
-          <li>API keys are encrypted using AES-GCM before browser storage.</li>
-          <li>Your master passphrase is not stored by this component.</li>
-          <li>Forgetting the passphrase means the saved keys cannot be recovered.</li>
+          <li>Your API keys are encrypted before being saved in this browser.</li>
+          <li>Your private vault password is not stored.</li>
+          <li>If you forget the private password, saved keys cannot be recovered.</li>
           <li>Clearing browser site data may permanently erase the saved vault.</li>
-          <li>Provider verification sends the key to OmniVox over HTTPS temporarily. The verification endpoint does not save the key or return it.</li>
-          <li>After saving, the provider is available in Voice Studio while your vault is unlocked.</li>
+          <li>For verification and AI processing, the key is sent temporarily to OmniVox over HTTPS; it is not stored on the server.</li>
+          <li>After connecting, your provider is available in OmniVox while this session is unlocked.</li>
         </ul>
       </div>
     </section>
