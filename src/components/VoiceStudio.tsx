@@ -515,7 +515,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
   return (
     <div className="space-y-5">
-      <section className="no-print rounded-xl border border-cyan-200 bg-cyan-50/60 p-3.5">
+      <section id="omnivox-voice-studio" className="no-print rounded-xl border border-cyan-200 bg-cyan-50/60 p-3.5">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-800">Your AI providers</h3>
           <span className="text-[11px] text-slate-500">Uses your saved API keys</span>
@@ -1316,7 +1316,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
           {/* Grounded Follow-Up Q&A & Guardrail Verification Console */}
           {result.status === 'Completed' && (
-            <section className="bg-[#F7FBFD] border border-[#BBD6E0] rounded-xl p-5 space-y-4 no-print">
+            <section id="omnivox-ask" className="bg-[#F7FBFD] border border-[#BBD6E0] rounded-xl p-5 space-y-4 no-print">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">
