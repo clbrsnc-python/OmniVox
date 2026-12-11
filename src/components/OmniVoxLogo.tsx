@@ -10,7 +10,7 @@ export const OmniVoxLogo: React.FC<OmniVoxLogoProps> = ({ variant = 'banner' }) 
   if (variant === 'compact') {
     return (
       <div className="flex items-center gap-2.5 select-none min-w-0">
-        <div className="w-11 h-11 rounded-xl bg-[#062430] ring-1 ring-[#22C8DA]/60 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+        <div className="w-16 h-16 sm:w-[4.75rem] sm:h-[4.75rem] rounded-2xl bg-[#062430] ring-2 ring-[#22C8DA]/70 flex items-center justify-center shrink-0 overflow-hidden shadow-lg">
           <img
             src={OMNIVOX_EMBLEM_SRC}
             alt="OmniVox Studio Emblem"
@@ -19,11 +19,11 @@ export const OmniVoxLogo: React.FC<OmniVoxLogoProps> = ({ variant = 'banner' }) 
           />
         </div>
         <div className="leading-none min-w-0">
-          <div className="font-brand text-xl font-extrabold tracking-tight truncate">
+          <div className="font-brand text-4xl sm:text-5xl font-extrabold tracking-tight leading-none truncate">
             <span className="text-white">Omni</span>
             <span className="text-[#4CE0EC]">Vox</span>
           </div>
-          <div className="text-[11px] font-medium text-[#B8D8DF] mt-0.5 truncate">
+          <div className="text-xs sm:text-sm font-semibold text-[#B8D8DF] mt-1 truncate">
             Every Word into Work
           </div>
         </div>
