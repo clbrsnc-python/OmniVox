@@ -26,7 +26,7 @@ const ONBOARDING_STARTED_KEY = 'omnivox_onboarding_started';
 
 export default function App() {
   const [showVaultPrompt, setShowVaultPrompt] = useState(false);
-  const [entryStage, setEntryStage] = useState<'welcome' | 'connect' | 'studio'>(() => localStorage.getItem('omnivox_onboarding_complete') === 'yes' ? 'studio' : sessionStorage.getItem(ONBOARDING_STARTED_KEY) === 'yes' ? 'connect' : 'welcome');
+  const [entryStage, setEntryStage] = useState<'welcome' | 'connect' | 'studio'>('welcome');
 
   const [activeResult, setActiveResult] = useState<OmniVoxResult | null>(() => {
     try {
@@ -177,9 +177,9 @@ export default function App() {
           <div className="relative max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-gradient-to-br from-[#F1FAFC] to-white p-3 shadow-2xl sm:p-6">
             <button type="button" onClick={() => setShowVaultPrompt(false)} aria-label="Close provider setup" className="absolute right-4 top-4 z-10 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Close</button>
             <div className="mb-4 pr-16">
-              <p className="text-xs font-bold uppercase tracking-widest text-cyan-700">One-time unlock</p>
+              <p className="text-xs font-bold uppercase tracking-widest text-cyan-700">Provider keys</p>
               <h2 className="mt-1 text-xl font-extrabold text-[#062430]">Manage your provider keys</h2>
-              <p className="mt-1 text-sm text-slate-600">Your Studio and transcript remain here. Unlock or add a saved key only when you need it.</p>
+              <p className="mt-1 text-sm text-slate-600">Connect a provider with your own API key. Your browser password manager may offer to save it.</p>
             </div>
             <AIProviderSettings onContinue={() => setShowVaultPrompt(false)} />
           </div>
