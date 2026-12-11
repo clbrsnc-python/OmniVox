@@ -159,16 +159,24 @@ function createProviderClient(apiKey: string, provider: OmniVoxProvider, model: 
   if (provider === 'gemini') return new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'OmniVox' } } });
   const models = {
     async generateContent(options: any) {
-      const prompt = typeof options.contents === 'string' ? options.contents : JSON.stringify(options.contents);
+      const contentParts = typeof options.contents === 'string'
+        ? [{ text: options.contents }]
+        : Array.isArray(options.contents?.parts) ? options.contents.parts
+        : Array.isArray(options.contents) ? options.contents
+        : [];
+      const prompt = contentParts.map((part: any) => typeof part.text === 'string' ? part.text : '[Non-text input omitted by this text-only provider]').join('\\n');
       const system = options.config?.systemInstruction || 'You are OmniVox. Follow the supplied instructions exactly.';
+      const schema = options.config?.responseSchema ? convertSchema(options.config.responseSchema) : undefined;
+      const schemaInstruction = schema ? '\\nReturn only valid JSON matching this JSON Schema:\\n' + JSON.stringify(schema) : '';
       let response: Response;
       if (provider === 'claude') {
-        response = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model, max_tokens: 8192, system, messages: [{ role: 'user', content: prompt }] }) });
+        response = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model, max_tokens: 8192, system: system + schemaInstruction, messages: [{ role: 'user', content: prompt }] }) });
       } else {
         const base = provider === 'groq' ? 'https://api.groq.com/openai/v1' : 'https://api.openai.com/v1';
-        const schema = options.config?.responseSchema ? convertSchema(options.config.responseSchema) : undefined;
-        response = await fetch(base + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + apiKey }, body: JSON.stringify({ model, temperature: 0.2, messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }], response_format: { type: 'json_object' } }) });
-        void schema;
+        const responseFormat = provider === 'openai' && schema
+          ? { type: 'json_schema', json_schema: { name: 'omnivox_response', strict: true, schema } }
+          : { type: 'json_object' };
+        response = await fetch(base + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + apiKey }, body: JSON.stringify({ model, temperature: 0.2, messages: [{ role: 'system', content: system + schemaInstruction }, { role: 'user', content: prompt }], response_format: responseFormat }) });
       }
       if (!response.ok) { const status = response.status; await response.body?.cancel().catch(() => undefined); throw new Error(provider + ' API request failed (' + status + '). Check model availability, API access and usage limits.'); }
       const data: any = await response.json();
