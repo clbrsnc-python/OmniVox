@@ -24,6 +24,8 @@ export default function AIProviderSettings() {
   const [passphrase, setPassphrase] = useState('');
   const [confirmPassphrase, setConfirmPassphrase] = useState('');
   const [apiKey, setApiKey] = useState('');
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState<AIProvider>('gemini');
 
   const [loading, setLoading] = useState(true);
@@ -101,16 +103,6 @@ export default function AIProviderSettings() {
 
     try {
       const providers = await listConfiguredProviders();
-
-      // The current vault implementation cannot validate a passphrase
-      // when the vault contains no provider keys.
-      if (providers.length === 0) {
-        setError(
-          'This vault has no saved provider keys, so the current vault version cannot verify the passphrase. Because there are no saved keys, you can delete this empty vault and create it again.'
-        );
-        return;
-      }
-
       const key = await unlockVault(passphrase);
 
       setEncryptionKey(key);
@@ -137,25 +129,40 @@ export default function AIProviderSettings() {
     clearMessages();
 
     if (!encryptionKey) {
-      setError('Unlock your vault before saving a provider key.');
+      setError('Unlock your vault before connecting a provider.');
       return;
     }
 
-    if (!apiKey.trim()) {
+    const cleanKey = apiKey.trim();
+    if (!cleanKey) {
       setError('Enter an API key.');
       return;
     }
 
+    setIsVerifying(true);
     try {
-      await saveProviderKey(selectedProvider, apiKey, encryptionKey);
+      const response = await fetch('/api/omnivox/verify-provider', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: selectedProvider, apiKey: cleanKey }),
+        cache: 'no-store',
+      });
+      const result = await response.json() as { ok?: boolean; error?: string };
 
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || 'The provider could not verify this API key.');
+      }
+
+      await saveProviderKey(selectedProvider, cleanKey, encryptionKey);
       const providers = await listConfiguredProviders();
       setConfiguredProviders(providers);
-
       setApiKey('');
-      setMessage(`${AI_PROVIDERS[selectedProvider].name} API key saved in encrypted storage.`);
+      setShowApiKey(false);
+      setMessage(`${AI_PROVIDERS[selectedProvider].name} verified and saved in encrypted browser storage.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save the API key.');
+      setError(err instanceof Error ? err.message : 'Unable to verify this API key.');
+    } finally {
+      setIsVerifying(false);
     }
   }
 
@@ -339,21 +346,7 @@ export default function AIProviderSettings() {
             </button>
           </form>
 
-          {configuredProviders.length === 0 && (
-            <div className="mt-4 border-t border-amber-200 pt-4">
-              <p className="text-xs leading-5 text-amber-900">
-                This empty vault cannot currently verify a passphrase. If you
-                have not saved any keys, you can delete it and create it again.
-              </p>
-              <button
-                type="button"
-                onClick={handleDeleteEmptyVault}
-                className="mt-3 text-sm font-semibold text-red-700 underline"
-              >
-                Delete empty vault
-              </button>
-            </div>
-          )}
+
         </div>
       )}
 
@@ -482,9 +475,10 @@ export default function AIProviderSettings() {
 
               <button
                 type="submit"
-                className="rounded-xl bg-cyan-700 px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-800"
+                disabled={isVerifying}
+                className="rounded-xl bg-cyan-700 px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-800 disabled:cursor-wait disabled:opacity-60"
               >
-                Save Encrypted API Key
+                {isVerifying ? 'Verifying with provider…' : 'Verify & Save Key'}
               </button>
             </form>
           </div>
