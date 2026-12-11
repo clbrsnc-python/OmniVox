@@ -528,7 +528,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               <option value="">Choose text provider</option>
               {Object.values(AI_PROVIDERS).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            {textProvider && <input aria-label="Text model" value={textModel} onChange={(e) => { setTextModel(e.target.value); localStorage.setItem('omnivox_text_model', e.target.value); }} placeholder={AI_PROVIDERS[textProvider].defaultTextModel} aria-label="Text model ID (editable)" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
+            {textProvider && <input value={textModel} onChange={(e) => { setTextModel(e.target.value); localStorage.setItem('omnivox_text_model', e.target.value); }} placeholder={AI_PROVIDERS[textProvider].defaultTextModel} aria-label="Text model ID (editable)" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">Audio AI · transcription</label>
