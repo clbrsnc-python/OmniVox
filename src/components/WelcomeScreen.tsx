@@ -5,7 +5,7 @@ import { OmniVoxLogo } from './OmniVoxLogo.tsx';
 interface WelcomeScreenProps { onConnect: () => void; }
 
 const highlights = [
-  { icon: AudioLines, title: 'Turn audio into usable text', body: 'Transcribe recordings and bring spoken content into a clear working format.' },
+  { icon: AudioLines, title: 'Capture live voice & recordings', body: 'Record live voice directly or upload audio, then turn speech into clear, usable text.' },
   { icon: Languages, title: 'Work across languages', body: 'Process Bengali, English and Hindi content with multilingual support.' },
   { icon: FileText, title: 'Refine and organise content', body: 'Synchronise edits, prepare structured notes and keep the original workflow.' },
   { icon: MessageCircle, title: 'Ask grounded questions', body: 'Explore completed transcripts with answers tied to their content.' },
@@ -31,7 +31,7 @@ export default function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
             Every Word <span className="text-cyan-300">into Work.</span>
           </h1>
           <p className="mx-auto mt-2 max-w-3xl shrink-0 text-sm leading-5 text-slate-300 sm:mt-3 sm:text-base sm:leading-6">
-            Welcome! Bring your recordings and transcripts to one intelligent workspace. Connect the AI agent you prefer, then choose how you want to work with your content.
+            Capture live voice or upload recordings, turn speech into text, and bring your transcripts into one focused workspace. Edit, synchronise and explore your content in English, Bengali and Hindi.
           </p>
 
           <div className="mt-4 grid shrink-0 grid-cols-2 gap-2 text-left sm:mt-5 sm:gap-3">
@@ -52,12 +52,9 @@ export default function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
             <p className="mt-2 flex items-center gap-1.5 text-[10px] text-slate-400 sm:text-xs"><ShieldCheck className="h-3.5 w-3.5 text-cyan-300" /> Use your own provider API key. No owner-funded default key.</p>
           </div>
         </section>
-        <footer className="flex shrink-0 flex-col items-center justify-center gap-1 border-t border-white/10 py-2 text-center text-[10px] text-slate-500 sm:flex-row sm:gap-3 sm:text-xs">
-          <span>OmniVox · Every Word into Work</span>
-          <span className="hidden text-slate-700 sm:inline">|</span>
-          <a href="https://egyankosh.ac.in/handle/123456789/43903" target="_blank" rel="noopener noreferrer" title="eGyanKosh_ MPS-003 India_ Democracy and Development.html" className="max-w-full truncate text-cyan-200 underline decoration-cyan-200/40 underline-offset-2 transition hover:text-white">
-            eGyanKosh_ MPS-003 India_ Democracy and Development.html
-          </a>
+        <footer className="flex shrink-0 flex-col items-center justify-between gap-1 border-t border-white/10 py-2 text-center text-[10px] text-slate-400 sm:flex-row sm:gap-3 sm:text-xs sm:text-left">
+          <span>@2026| OmniVox</span>
+          <span>Designed &amp; Developed by: <b className="font-bold text-white">Dr Joydip Chandra</b></span>
         </footer>
       </div>
     </main>
