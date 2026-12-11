@@ -14,6 +14,7 @@ import {
   listConfiguredProviders,
   removeProviderKey,
   clearActiveVaultEncryptionKey,
+  getActiveVaultEncryptionKey,
 } from '../utils/secureKeyVault.ts';
 
 interface ProviderOverview {
@@ -28,7 +29,7 @@ const PROVIDER_OVERVIEW: Record<AIProvider, ProviderOverview> = {
   gemini: {
     logo: 'https://cdn.simpleicons.org/google',
     context: '1 million tokens (Gemini 2.5 Flash)',
-    audio: '≈520 minutes per 1M-token context, theoretical maximum',
+    audio: '≈500 minutes per request, theoretical context maximum',
     free: 'Free tier available for selected models',
     note: 'This is one-request context capacity, not a daily/monthly quota. Actual free request limits vary by model and region.',
     usageUrl: 'https://ai.google.dev/gemini-api/docs/rate-limits',
@@ -36,7 +37,7 @@ const PROVIDER_OVERVIEW: Record<AIProvider, ProviderOverview> = {
   groq: {
     logo: 'https://cdn.simpleicons.org/groq',
     context: 'Depends on the selected text model',
-    audio: 'Up to 25 MB per audio upload on the free tier',
+    audio: '≈26 min per 25 MB upload at 128 kbps',
     free: 'Free plan available',
     note: 'Minutes depend on audio format/bitrate. Groq publishes model-specific request limits; check your console for your account allowance.',
     usageUrl: 'https://console.groq.com/docs/speech-to-text',
@@ -44,7 +45,7 @@ const PROVIDER_OVERVIEW: Record<AIProvider, ProviderOverview> = {
   openai: {
     logo: 'https://cdn.simpleicons.org/openai',
     context: '≈1.05M tokens (GPT-4.1 mini)',
-    audio: '≈222 minutes per US$1 at $0.0045/min transcription',
+    audio: '≈222 min per US$1 at $0.0045/min',
     free: 'Pay-as-you-go API; no standard free quota',
     note: 'API billing is separate from ChatGPT. Audio estimate excludes text processing and taxes.',
     usageUrl: 'https://developers.openai.com/api/docs/pricing',
@@ -83,6 +84,8 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
     try {
       const exists = await vaultExists();
       setHasVault(exists);
+      const activeKey = getActiveVaultEncryptionKey();
+      if (activeKey) setEncryptionKey(activeKey);
 
       if (exists) {
         const providers = await listConfiguredProviders();
@@ -246,10 +249,10 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-cyan-700">
-            OmniVox · PROVIDER CONNECTIONS
+            YOUR PROVIDER CONNECTIONS
           </p>
           <h2 className="mt-2 text-2xl font-bold text-slate-900">
-            Connect your AI provider
+            Choose a provider
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
             Connect your own AI provider accounts. OmniVox will not use an
@@ -414,7 +417,7 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
                 Your saved API keys are protected
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Only saved API keys are protected by this password. Your OmniVox workspace does not depend on it.
+                Your Studio stays accessible without this password. It is requested only when you need to unlock a saved key.
               </p>
             </div>
 
