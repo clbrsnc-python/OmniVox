@@ -140,20 +140,51 @@ interface ParsedGeminiOutput {
   studyPrompts?: string[];
 }
 
-export function createOmniVoxAiClient(apiKey: string | undefined): GoogleGenAI {
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    throw new Error(
-      'GEMINI_API_KEY is not configured. Add it in Cloudflare Pages Settings > Environment Variables (or AI Studio Settings > Secrets).'
-    );
+type OmniVoxProvider = 'gemini' | 'groq' | 'openai' | 'claude';
+
+function convertSchema(schema: any): any {
+  if (!schema || typeof schema !== 'object') return schema;
+  const types: Record<string, string> = { OBJECT: 'object', ARRAY: 'array', STRING: 'string', NUMBER: 'number', INTEGER: 'integer', BOOLEAN: 'boolean' };
+  const out: any = {};
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === 'type' && typeof value === 'string') out.type = types[value] || value.toLowerCase();
+    else if (key === 'properties' && value && typeof value === 'object') out.properties = Object.fromEntries(Object.entries(value as Record<string, any>).map(([k, v]) => [k, convertSchema(v)]));
+    else if (key === 'items') out.items = convertSchema(value);
+    else if (key !== 'description') out[key] = value;
   }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
+  return out;
+}
+
+function createProviderClient(apiKey: string, provider: OmniVoxProvider, model: string): GoogleGenAI {
+  if (provider === 'gemini') return new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'OmniVox' } } });
+  const models = {
+    async generateContent(options: any) {
+      const prompt = typeof options.contents === 'string' ? options.contents : JSON.stringify(options.contents);
+      const system = options.config?.systemInstruction || 'You are OmniVox. Follow the supplied instructions exactly.';
+      let response: Response;
+      if (provider === 'claude') {
+        response = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model, max_tokens: 8192, system, messages: [{ role: 'user', content: prompt }] }) });
+      } else {
+        const base = provider === 'groq' ? 'https://api.groq.com/openai/v1' : 'https://api.openai.com/v1';
+        const schema = options.config?.responseSchema ? convertSchema(options.config.responseSchema) : undefined;
+        response = await fetch(base + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + apiKey }, body: JSON.stringify({ model, temperature: 0.2, messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }], response_format: { type: 'json_object' } }) });
+        void schema;
+      }
+      if (!response.ok) { const status = response.status; await response.body?.cancel().catch(() => undefined); throw new Error(provider + ' API request failed (' + status + '). Check model availability, API access and usage limits.'); }
+      const data: any = await response.json();
+      const content = provider === 'claude' ? (data.content || []).filter((item: any) => item.type === 'text').map((item: any) => item.text).join('') : data.choices?.[0]?.message?.content;
+      if (!content) throw new Error(provider + ' returned an empty response.');
+      return { text: content };
     },
-  });
+  };
+  return { models } as unknown as GoogleGenAI;
+}
+
+export function createOmniVoxAiClient(apiKey: string | undefined, provider: OmniVoxProvider = 'gemini', model = 'gemini-2.5-flash'): GoogleGenAI {
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    throw new Error('A valid user-supplied provider API key is required. Unlock your OmniVox vault and connect a provider.');
+  }
+  return createProviderClient(apiKey, provider, model);
 }
 
 export function formatGeminiError(err: unknown): { status: number; message: string } {
@@ -249,8 +280,10 @@ interface GroqVerboseResponse {
   segments?: Array<{ start: number; end: number; text: string }>;
 }
 
-async function transcribeWithGroqWhisper(params: {
-  groqApiKey: string;
+async function transcribeWithWhisper(params: {
+  apiKey: string;
+  provider: 'groq' | 'openai';
+  model: string;
   audioBytes: Uint8Array;
   mimeType: string;
   sourceLabel: string;
@@ -260,7 +293,7 @@ async function transcribeWithGroqWhisper(params: {
   const formData = new FormData();
   const blob = new Blob([params.audioBytes as BlobPart], { type: cleanMime });
   formData.append('file', blob, params.sourceLabel || 'clip.mp3');
-  formData.append('model', 'whisper-large-v3');
+  formData.append('model', params.model);
   formData.append('response_format', 'verbose_json');
   formData.append('temperature', '0');
 
@@ -281,17 +314,18 @@ async function transcribeWithGroqWhisper(params: {
     formData.append('language', 'hi');
   }
 
-  const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+  const endpoint = params.provider === 'groq' ? 'https://api.groq.com/openai/v1/audio/transcriptions' : 'https://api.openai.com/v1/audio/transcriptions';
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${params.groqApiKey}`,
+      Authorization: `Bearer ${params.apiKey}`,
     },
     body: formData,
   });
 
   if (!res.ok) {
-    const errBody = await res.text().catch(() => '');
-    throw new Error(`Groq Whisper HTTP ${res.status}: ${errBody.slice(0, 200)}`);
+    await res.body?.cancel().catch(() => undefined);
+    throw new Error(`${params.provider} transcription failed (HTTP ${res.status}). Check model availability, API access and usage limits.`);
   }
 
   const data = (await res.json()) as GroqVerboseResponse;
@@ -317,37 +351,21 @@ export async function transcribeAudioWithSafeguards(
     sourceLabel: string;
     sourceType: 'audio' | 'recording';
     groqApiKey?: string;
+    audioProvider?: 'gemini' | 'groq' | 'openai';
+    audioModel?: string;
+    textModel?: string;
   }
 ): Promise<OmniVoxResult> {
   const cleanMime = (params.mimeType || 'audio/mp3').split(';')[0].trim();
-  const hasGroqKey =
-    Boolean(params.groqApiKey) && params.groqApiKey !== 'MY_GROQ_API_KEY';
-  const groqMaxBytes = 25 * 1024 * 1024;
-
+  const audioProvider = params.audioProvider || 'gemini';
+  const audioModel = params.audioModel || 'gemini-2.5-flash';
   let rawAsrTranscript = '';
-  let asrProvider = 'Gemini 3.5 Transcribe';
-
-  // Optional Stage 1A: Groq Whisper large-v3 (if GROQ_API_KEY secret is configured and <= 25 MB)
-  if (hasGroqKey && params.groqApiKey && params.audioBytes.byteLength <= groqMaxBytes) {
-    try {
-      const groqText = await transcribeWithGroqWhisper({
-        groqApiKey: params.groqApiKey,
-        audioBytes: params.audioBytes,
-        mimeType: cleanMime,
-        sourceLabel: params.sourceLabel,
-        languageMode: params.languageMode,
-      });
-      if (groqText) {
-        rawAsrTranscript = groqText;
-        asrProvider = 'Groq Whisper large-v3';
-      }
-    } catch {
-      // Seamless fallback to Gemini 3.5 Transcribe if Groq hits rate limits or errors
-      asrProvider = 'Gemini 3.5 Transcribe (Groq fallback)';
-    }
+  let asrProvider = audioProvider === 'gemini' ? 'Google Gemini' : audioProvider === 'groq' ? 'Groq Whisper' : 'OpenAI Whisper';
+  if (audioProvider === 'groq' || audioProvider === 'openai') {
+    if (!params.groqApiKey) throw new Error('The selected audio provider API key is missing. Unlock the vault and connect this provider.');
+    rawAsrTranscript = await transcribeWithWhisper({ apiKey: params.groqApiKey, provider: audioProvider, model: audioModel, audioBytes: params.audioBytes, mimeType: cleanMime, sourceLabel: params.sourceLabel, languageMode: params.languageMode });
   }
 
-  // Stage 1B (Default or Fallback): Gemini 3.5 Transcribe with strict Bengali Unicode directives
   if (!rawAsrTranscript) {
     const base64Audio = uint8ArrayToBase64(params.audioBytes);
     const transcribePrompt = `Transcribe this academic/professional audio recording accurately.
@@ -361,7 +379,7 @@ STRICT SCRIPT RULES:
 7. Requested language context: ${params.languageMode}. Style hint: ${params.mode}.`;
 
     const transcribeResponse = await ai.models.generateContent({
-      model: 'gemini-3.5-transcribe',
+      model: audioModel,
       contents: {
         parts: [
           {
@@ -410,6 +428,7 @@ export async function runStructuredOmniVoxPipeline(
     sourceLabel: string;
     sourceType: 'audio' | 'recording' | 'text';
     rawAsrTranscript?: string;
+    model?: string;
   }
 ): Promise<OmniVoxResult> {
   const {
@@ -443,7 +462,7 @@ ${sourceTranscript}
 """`;
 
   const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
+    model: params.model || 'gemini-2.5-flash',
     contents: userPrompt,
     config: {
       systemInstruction: OMNIVOX_RTCF_SYSTEM_INSTRUCTION,
