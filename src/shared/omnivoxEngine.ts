@@ -176,8 +176,13 @@ function createProviderClient(apiKey: string, provider: OmniVoxProvider, model: 
         const responseFormat = { type: 'json_object' };
         response = await fetch(base + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + apiKey }, body: JSON.stringify({ model, temperature: 0.2, messages: [{ role: 'system', content: system + schemaInstruction }, { role: 'user', content: prompt }], response_format: responseFormat }) });
       }
-      if (!response.ok) { const status = response.status; await response.body?.cancel().catch(() => undefined); throw new Error(provider + ' API request failed (' + status + '). Check model availability, API access and usage limits.'); }
-      const data: any = await response.json();
+      const data: any = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const status = response.status;
+        const detail = typeof data?.error?.message === 'string' ? data.error.message
+          : typeof data?.message === 'string' ? data.message : 'No additional details were supplied.';
+        throw new Error(provider + ' API error (' + status + '): ' + detail);
+      }
       const content = provider === 'claude' ? (data.content || []).filter((item: any) => item.type === 'text').map((item: any) => item.text).join('') : data.choices?.[0]?.message?.content;
       if (!content) throw new Error(provider + ' returned an empty response.');
       return { text: content };
@@ -188,7 +193,7 @@ function createProviderClient(apiKey: string, provider: OmniVoxProvider, model: 
 
 export function createOmniVoxAiClient(apiKey: string | undefined, provider: OmniVoxProvider = 'gemini', model = 'gemini-3.5-flash-lite'): GoogleGenAI {
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    throw new Error('A valid user-supplied provider API key is required. Unlock your OmniVox vault and connect a provider.');
+    throw new Error('A valid user-supplied provider API key is required. Connect a provider in OmniVox Settings.');
   }
   return createProviderClient(apiKey, provider, model);
 }
@@ -209,7 +214,7 @@ export function formatGeminiError(err: unknown): { status: number; message: stri
   if (msg.includes('NOT_FOUND') || msg.includes('404') || (msg.toLowerCase().includes('model') && msg.toLowerCase().includes('not found'))) {
     return {
       status: 400,
-      message: 'The selected model is unavailable for this API key. Open Your AI providers in OmniVox and enter a model ID enabled for your provider account. Gemini default: gemini-3.5-flash-lite.',
+      message: 'The selected model is unavailable for this API key. Open Your AI providers in OmniVox and enter a model ID enabled for your provider account. Check the provider's model list and select an available model ID.',
     };
   }
   if (msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
@@ -342,12 +347,14 @@ async function transcribeWithWhisper(params: {
     body: formData,
   });
 
+  const payload: any = await res.json().catch(() => ({}));
   if (!res.ok) {
-    await res.body?.cancel().catch(() => undefined);
-    throw new Error(`${params.provider} transcription failed (HTTP ${res.status}). Check model availability, API access and usage limits.`);
+    const detail = typeof payload?.error?.message === 'string' ? payload.error.message
+      : typeof payload?.message === 'string' ? payload.message : 'No additional details were supplied.';
+    throw new Error(`${params.provider} transcription error (HTTP ${res.status}): ${detail}`);
   }
 
-  const data = (await res.json()) as GroqVerboseResponse;
+  const data = payload as GroqVerboseResponse;
   if (Array.isArray(data.segments) && data.segments.length > 0) {
     return data.segments
       .map((seg) => `[${formatSecondsToMmSs(seg.start)}] ${seg.text.trim()}`)

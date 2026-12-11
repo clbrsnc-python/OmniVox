@@ -83,6 +83,32 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   const [audioProvider, setAudioProvider] = useState<Exclude<AIProvider, 'claude'> | ''>(() => (localStorage.getItem('omnivox_audio_provider') as Exclude<AIProvider, 'claude'>) || '');
   const [textModel, setTextModel] = useState(() => { const saved = localStorage.getItem('omnivox_text_model') || ''; return saved === 'gemini-2.5-flash' ? 'gemini-3.5-flash-lite' : saved; });
   const [audioModel, setAudioModel] = useState(() => { const saved = localStorage.getItem('omnivox_audio_model') || ''; return saved === 'gemini-2.5-flash' ? 'gemini-3.5-flash-lite' : saved; });
+  const [textModelChoices, setTextModelChoices] = useState<string[]>([]);
+  const [audioModelChoices, setAudioModelChoices] = useState<string[]>([]);
+  const [modelDiscoveryMessage, setModelDiscoveryMessage] = useState('');
+  const [discoveringModels, setDiscoveringModels] = useState(false);
+
+  const discoverModels = async (provider: AIProvider, kind: 'text' | 'audio') => {
+    setDiscoveringModels(true);
+    setModelDiscoveryMessage('Checking models available to your API key…');
+    try {
+      const apiKey = await getProviderKey(provider);
+      if (!apiKey) throw new Error('Connect this provider first in Provider Settings.');
+      const response = await fetch('/api/omnivox/models', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider, apiKey }),
+        cache: 'no-store',
+      });
+      const data = await response.json() as { textModels?: string[]; audioModels?: string[]; error?: string };
+      if (!response.ok) throw new Error(data.error || 'Model discovery failed.');
+      const choices = kind === 'text' ? (data.textModels || []) : (data.audioModels || []);
+      if (kind === 'text') setTextModelChoices(choices); else setAudioModelChoices(choices);
+      setModelDiscoveryMessage(choices.length ? choices.length + ' available ' + kind + ' models found. Select one below or keep a custom model ID.' : 'No compatible ' + kind + ' models were listed. You can still enter a model ID manually.');
+    } catch (error) {
+      setModelDiscoveryMessage(error instanceof Error ? error.message : 'Could not discover models.');
+    } finally { setDiscoveringModels(false); }
+  };
 
   const obtainProviderKey = async (provider: AIProvider): Promise<string> => {
     const key = await getProviderKey(provider);
@@ -528,7 +554,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               <option value="">Choose text provider</option>
               {Object.values(AI_PROVIDERS).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            {textProvider && <input value={textModel} onChange={(e) => { setTextModel(e.target.value); localStorage.setItem('omnivox_text_model', e.target.value); }} placeholder={AI_PROVIDERS[textProvider].defaultTextModel} aria-label="Text model ID (editable)" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
+            {textProvider && <><input list="omnivox-text-model-options" value={textModel} onChange={(e) => { setTextModel(e.target.value); localStorage.setItem('omnivox_text_model', e.target.value); }} placeholder={AI_PROVIDERS[textProvider].defaultTextModel} aria-label="Text model ID (editable)" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" /><datalist id="omnivox-text-model-options">{textModelChoices.map((model) => <option key={model} value={model} />)}</datalist><button type="button" onClick={() => void discoverModels(textProvider, 'text')} disabled={discoveringModels} className="mt-2 rounded-lg border border-cyan-300 px-3 py-1.5 text-xs font-semibold text-cyan-800 disabled:opacity-50">{discoveringModels ? 'Checking…' : '↻ Find models for my API key'}</button></>}
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">Audio AI · transcription</label>
@@ -536,10 +562,10 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               <option value="">Choose audio provider</option>
               {(['gemini', 'groq', 'openai'] as const).map((id) => <option key={id} value={id}>{AI_PROVIDERS[id].name}</option>)}
             </select>
-            {audioProvider && <input value={audioModel} onChange={(e) => { setAudioModel(e.target.value); localStorage.setItem('omnivox_audio_model', e.target.value); }} placeholder={AI_PROVIDERS[audioProvider].defaultAudioModel} aria-label="Audio model ID (editable)" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
+            {audioProvider && <><input list="omnivox-audio-model-options" value={audioModel} onChange={(e) => { setAudioModel(e.target.value); localStorage.setItem('omnivox_audio_model', e.target.value); }} placeholder={AI_PROVIDERS[audioProvider].defaultAudioModel} aria-label="Audio model ID (editable)" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" /><datalist id="omnivox-audio-model-options">{audioModelChoices.map((model) => <option key={model} value={model} />)}</datalist><button type="button" onClick={() => void discoverModels(audioProvider, 'audio')} disabled={discoveringModels} className="mt-2 rounded-lg border border-cyan-300 px-3 py-1.5 text-xs font-semibold text-cyan-800 disabled:opacity-50">{discoveringModels ? 'Checking…' : '↻ Find models for my API key'}</button></>}
           </div>
         </div>
-        <p className="mt-2 text-[11px] leading-4 text-slate-600">Model IDs are editable. Use any model enabled for your API key; provider availability and billing are controlled by your provider.</p>
+        <p className="mt-2 text-[11px] leading-4 text-slate-600">Model IDs are not fixed by OmniVox. Find models available to your API key or type any compatible model ID.</p>{modelDiscoveryMessage && <p role="status" className="mt-2 text-[11px] text-cyan-800">{modelDiscoveryMessage}</p>}
       </section>
       {/* 3 Compact Interactive Input Mode Cards */}
       <div
