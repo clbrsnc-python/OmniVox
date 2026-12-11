@@ -1,0 +1,6 @@
+{
+  "name": "OmniVox — Every Word into Work",
+  "description": "Bilingual (Bengali–English) academic and professional Voice-to-Work workspace with UTF-8 Bengali script safeguards, parallel translation sync, QC tracking, and portable SKILL.md export.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

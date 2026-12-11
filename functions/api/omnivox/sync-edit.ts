@@ -1,0 +1,33 @@
+import {
+  createOmniVoxAiClient,
+  formatGeminiError,
+  runSyncEdit,
+} from '../../../src/shared/omnivoxEngine.ts';
+import type { LanguageMode, TranscriptSegment } from '../../../src/types/omnivox.ts';
+import { jsonResponse, type PagesContext } from '../../_shared/cf.ts';
+
+export async function onRequestPost(context: PagesContext): Promise<Response> {
+  try {
+    const ai = createOmniVoxAiClient(context.env.GEMINI_API_KEY);
+    const body = (await context.request.json()) as {
+      originalSegments: TranscriptSegment[];
+      englishSegments: TranscriptSegment[];
+      editedIndex: number;
+      languageMode: LanguageMode;
+    };
+
+    if (
+      !Array.isArray(body.originalSegments) ||
+      body.editedIndex < 0 ||
+      body.editedIndex >= body.originalSegments.length
+    ) {
+      return jsonResponse({ error: 'Invalid segment edit payload.' }, 400);
+    }
+
+    const synced = await runSyncEdit(ai, body);
+    return jsonResponse(synced, 200);
+  } catch (err) {
+    const formatted = formatGeminiError(err);
+    return jsonResponse({ error: formatted.message }, formatted.status);
+  }
+}

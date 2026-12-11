@@ -1,0 +1,336 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ClipboardList,
+  Download,
+  FileCode2,
+  Menu,
+  Mic2,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
+import { GuardrailsRedTeam } from './components/GuardrailsRedTeam.tsx';
+import { IntakeQcSheet } from './components/IntakeQcSheet.tsx';
+import { OmniVoxLogo } from './components/OmniVoxLogo.tsx';
+import { PortableSkillHub } from './components/PortableSkillHub.tsx';
+import { VoiceStudio } from './components/VoiceStudio.tsx';
+import {
+  INITIAL_QC_TRACKING_ROWS,
+  PORTABLE_SKILL_MD,
+  SUBMISSION_CHECKLIST,
+} from './data/dossierData.ts';
+import type {
+  LanguageMode,
+  OmniVoxResult,
+  QcDeliveryStatus,
+  QcTrackingEntry,
+  TranscriptMode,
+  UserRole,
+} from './types/omnivox.ts';
+import { downloadUtf8File } from './utils/exporters.ts';
+
+type WorkspaceView = 'studio' | 'intake' | 'guardrails' | 'skill';
+
+const QC_STORAGE_KEY = 'omnivox_qc_tracking_rows_v1';
+const CHECKLIST_STORAGE_KEY = 'omnivox_submission_checklist_v1';
+
+const NAV_ITEMS: Array<{
+  id: WorkspaceView;
+  label: string;
+  breadcrumb: string;
+  icon: React.FC<{ className?: string }>;
+}> = [
+  { id: 'studio', label: 'Voice Studio', breadcrumb: 'Voice Studio', icon: Mic2 },
+  {
+    id: 'intake',
+    label: 'Intake & QC Sheet',
+    breadcrumb: 'Intake & QC Sheet',
+    icon: ClipboardList,
+  },
+  {
+    id: 'guardrails',
+    label: 'Guardrails & Red-Team',
+    breadcrumb: 'Guardrails & Red-Team',
+    icon: ShieldCheck,
+  },
+  {
+    id: 'skill',
+    label: 'SKILL.md & Brief',
+    breadcrumb: 'SKILL.md & Capstone Brief',
+    icon: FileCode2,
+  },
+];
+
+export default function App() {
+  const [activeView, setActiveView] = useState<WorkspaceView>('studio');
+  const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
+
+  const [activeResult, setActiveResult] = useState<OmniVoxResult | null>(null);
+
+  const [studioPrefill, setStudioPrefill] = useState<{
+    text: string;
+    role: UserRole;
+    languageMode: LanguageMode;
+    mode: TranscriptMode;
+    sourceLabel: string;
+  } | null>(null);
+
+  const [qcRows, setQcRows] = useState<QcTrackingEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem(QC_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as QcTrackingEntry[];
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // Fallback to canonical initial rows
+    }
+    return INITIAL_QC_TRACKING_ROWS;
+  });
+
+  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem(CHECKLIST_STORAGE_KEY);
+      if (saved) return JSON.parse(saved) as Record<string, boolean>;
+    } catch {
+      // Default checked per dossier final verification
+    }
+    return Object.fromEntries(SUBMISSION_CHECKLIST.map((c) => [c.id, true]));
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(QC_STORAGE_KEY, JSON.stringify(qcRows));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [qcRows]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(checkedItems));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [checkedItems]);
+
+  const handleLogResultToQc = (res: OmniVoxResult) => {
+    const status: QcDeliveryStatus =
+      res.status === 'Escalated'
+        ? 'Escalated (Split into 10m chunks)'
+        : res.safeguard.inaudibleFlagCount > 0
+        ? 'Completed (1 inaudible flag)'
+        : res.safeguard.passed
+        ? 'Completed (QC Passed)'
+        : 'Pending QC';
+
+    const newRow: QcTrackingEntry = {
+      id: `qc-${Date.now()}`,
+      timestampIst: res.createdAtIst,
+      userRole: res.userRole,
+      languageMode: res.requestedLanguage,
+      style: res.mode,
+      inputReference: res.sourceLabel,
+      notes: res.coreSummary[0] || 'Processed in OmniVox Voice Studio',
+      rawTextPayload: res.originalSegments
+        .map((s) => `[${s.timestamp}] ${s.speaker}: ${s.text}`)
+        .join('\n'),
+      noHallucinationVerified: res.status === 'Completed',
+      bilingualUnicodeAligned: res.safeguard.passed,
+      timestampsVerified: res.safeguard.translationParityValid,
+      status,
+      inaudibleCount: res.safeguard.inaudibleFlagCount,
+    };
+
+    setQcRows((prev) => [newRow, ...prev]);
+  };
+
+  const activeTranscriptContext = useMemo(() => {
+    if (!activeResult || activeResult.originalSegments.length === 0) return null;
+    return activeResult.originalSegments
+      .map((s) => `[${s.timestamp}] ${s.speaker}: ${s.text}`)
+      .join('\n');
+  }, [activeResult]);
+
+  const currentNav = NAV_ITEMS.find((n) => n.id === activeView) ?? NAV_ITEMS[0];
+
+  const handleSelectNav = (id: WorkspaceView) => {
+    setActiveView(id);
+    setMobileNavOpen(false);
+  };
+
+  return (
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col bg-gradient-to-b from-[#DFEEF2] via-[#E6F2F5] to-[#EDF5F8] text-[#062430]">
+      {/* Double-Height Full-Width Header Banner (128px on desktop, 108px on mobile) in Soft Logo Cyan-to-Cobalt Wash */}
+      <header className="w-full min-h-[108px] sm:h-32 bg-gradient-to-r from-[#C3E5EE] via-[#D4ECF4] to-[#C9E1F6] border-b border-[#8EC0D2] px-3 sm:px-6 lg:px-8 py-3 sm:py-0 flex items-center justify-between gap-2 sm:gap-6 no-print">
+        {/* Left Corner: High-Contrast Emblem Medallion + Prominent Brand Name + Next-Line Tagline */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open navigation menu"
+            className="lg:hidden p-2 -ml-1 text-[#062430] hover:text-[#1557C0] cursor-pointer shrink-0"
+          >
+            <Menu className="w-5 h-5 sm:w-6 sm:h-6" />
+          </button>
+          <OmniVoxLogo variant="banner" />
+        </div>
+
+        {/* Right Side: Contextual Workspace Title & Primary Action */}
+        <div className="flex items-center gap-3 sm:gap-6 shrink-0">
+          <div className="hidden md:flex items-center gap-2 text-sm text-[#245061]">
+            <span>Workspace</span>
+            <span className="text-[#0E8FA3]" aria-hidden="true">
+              /
+            </span>
+            <h1 className="font-semibold text-[#062430] whitespace-nowrap">
+              {currentNav.breadcrumb}
+            </h1>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              downloadUtf8File('SKILL.md', PORTABLE_SKILL_MD, 'text/markdown;charset=utf-8')
+            }
+            aria-label="Download SKILL.md"
+            title="Download SKILL.md"
+            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 text-xs font-semibold text-white bg-[#1557C0] hover:bg-[#11469E] shadow-xs rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Download className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#7AEBF5]" />
+            <span className="hidden sm:inline">Download SKILL.md</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden no-print">
+          <div
+            className="fixed inset-0 bg-[#062430]/60"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <aside className="relative z-50 w-72 max-w-[82vw] h-full bg-[#062430] text-white border-r border-[#0F3C4E] flex flex-col">
+            <div className="h-20 flex items-center justify-between px-4 border-b border-[#0F3C4E]">
+              <OmniVoxLogo variant="compact" />
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                aria-label="Close navigation"
+                className="p-1.5 text-[#B8D8DF] hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <nav className="flex-1 px-3 py-4 space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = activeView === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectNav(item.id)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'bg-[#1557C0] text-white'
+                        : 'text-[#B8D8DF] hover:bg-[#0C3546] hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
+        </div>
+      )}
+
+      {/* Body Layout: Soft Seafoam-Teal Sidebar + Main Viewport */}
+      <div className="flex-1 flex min-w-0">
+        {/* Desktop Sidebar (256px) */}
+        <aside className="hidden lg:flex lg:flex-col lg:w-64 shrink-0 bg-[#D1E7EE] border-r border-[#B2D3DE] no-print">
+          <nav className="flex-1 px-3 py-5 space-y-1" aria-label="OmniVox sections">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = activeView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectNav(item.id)}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'bg-[#062430] text-white shadow-xs'
+                      : 'text-[#184353] hover:bg-[#C0DCE6] hover:text-[#062430]'
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      active ? 'text-[#4CE0EC]' : 'text-[#1557C0]'
+                    }`}
+                  />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="p-4 border-t border-[#B2D3DE] bg-[#C7E0E9]/60 space-y-1 text-[11px] text-[#2B5666]">
+            <p className="font-semibold text-[#062430]">Every Word into Work</p>
+            <p>Dr. Joydip Chandra · BRSC</p>
+            <p>Bengali–English UTF-8 Standard</p>
+          </div>
+        </aside>
+
+        {/* Active Viewport */}
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 min-w-0">
+          {activeView === 'studio' && (
+            <VoiceStudio
+              result={activeResult}
+              onResultChange={setActiveResult}
+              onLogToQc={handleLogResultToQc}
+              prefillInput={studioPrefill}
+              onPrefillConsumed={() => setStudioPrefill(null)}
+            />
+          )}
+
+          {activeView === 'intake' && (
+            <IntakeQcSheet
+              rows={qcRows}
+              onAddRow={(entry) => setQcRows((prev) => [entry, ...prev])}
+              onUpdateRow={(id, patch) =>
+                setQcRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)))
+              }
+              onDeleteRow={(id) => setQcRows((prev) => prev.filter((r) => r.id !== id))}
+              onOpenInStudio={(entry) => {
+                if (!entry.rawTextPayload) return;
+                setStudioPrefill({
+                  text: entry.rawTextPayload,
+                  role: entry.userRole,
+                  languageMode: entry.languageMode,
+                  mode: entry.style,
+                  sourceLabel: entry.inputReference,
+                });
+                setActiveView('studio');
+              }}
+            />
+          )}
+
+          {activeView === 'guardrails' && (
+            <GuardrailsRedTeam activeTranscriptContext={activeTranscriptContext} />
+          )}
+
+          {activeView === 'skill' && (
+            <PortableSkillHub
+              checkedItems={checkedItems}
+              onToggleCheck={(id) =>
+                setCheckedItems((prev) => ({ ...prev, [id]: !prev[id] }))
+              }
+            />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

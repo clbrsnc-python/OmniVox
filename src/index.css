@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Bengali", "Nirmala UI", "Kalpurush", system-ui, -apple-system, sans-serif;
+  --font-bengali: "Noto Sans Bengali", "Nirmala UI", "Kalpurush", "Plus Jakarta Sans", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    color: #062430;
+    background-color: #DFEEF2;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  .font-brand {
+    font-family: var(--font-display);
+  }
+
+  /* Ensure proper OpenType complex-script shaping for Bengali conjuncts (যুক্তাক্ষর) */
+  .font-bengali {
+    font-family: var(--font-bengali);
+    font-feature-settings: "kern" 1, "liga" 1, "clig" 1;
+    line-height: 1.78;
+    letter-spacing: 0;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-break-avoid {
+    break-inside: avoid;
+  }
+}
