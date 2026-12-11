@@ -515,7 +515,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
   return (
     <div className="space-y-5">
-      <section id="omnivox-voice-studio" className="no-print rounded-xl border border-cyan-200 bg-cyan-50/60 p-3.5">
+      <section className="no-print rounded-xl border border-cyan-200 bg-cyan-50/60 p-3.5">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-800">Your AI providers</h3>
           <span className="text-[11px] text-slate-500">Uses your saved API keys</span>
@@ -934,7 +934,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
           {/* Completed Bilingual Transcript & Structured Notes */}
           {result.status === 'Completed' && (
-            <section className="bg-[#F7FBFD] border border-[#BBD6E0] rounded-xl overflow-hidden">
+            <section id="omnivox-edit-sync" className="bg-[#F7FBFD] border border-[#BBD6E0] rounded-xl overflow-hidden">
               {/* Summary Metadata Header + Export Actions */}
               <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 bg-[#E7F3F7] border-b border-[#C4DCE4]">
                 <div className="space-y-1">
