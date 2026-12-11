@@ -17,17 +17,46 @@ import {
 } from '../utils/secureKeyVault.ts';
 
 interface ProviderOverview {
-  logoDomain: string;
+  logo: string;
   context: string;
   audio: string;
   free: string;
   note: string;
+  usageUrl: string;
 }
 const PROVIDER_OVERVIEW: Record<AIProvider, ProviderOverview> = {
-  gemini: { logoDomain: 'google.com', context: 'Up to 1M tokens', audio: 'About 667 min per 1M audio tokens in context', free: 'Free API tier available', note: 'Actual daily requests depend on model, project and region.' },
-  groq: { logoDomain: 'groq.com', context: 'Model-specific context', audio: 'Free Whisper: ~120 min/hour · ~480 min/day', free: 'Free plan available', note: 'Text and audio have separate model limits; check your account limits.' },
-  openai: { logoDomain: 'openai.com', context: 'Up to 1.05M tokens on GPT-4.1 mini', audio: 'Pay-as-you-go; no fixed free audio minutes', free: 'API usage is paid', note: 'API billing is separate from ChatGPT. Audio uses a transcription model.' },
-  claude: { logoDomain: 'anthropic.com', context: 'Up to 200K tokens (model-dependent)', audio: 'Text only · no audio minutes', free: 'API usage is paid', note: 'Claude is available in OmniVox for text processing only.' },
+  gemini: {
+    logo: 'https://cdn.simpleicons.org/google',
+    context: '1 million tokens (Gemini 2.5 Flash)',
+    audio: '≈520 minutes per 1M-token context, theoretical maximum',
+    free: 'Free tier available for selected models',
+    note: 'This is one-request context capacity, not a daily/monthly quota. Actual free request limits vary by model and region.',
+    usageUrl: 'https://ai.google.dev/gemini-api/docs/rate-limits',
+  },
+  groq: {
+    logo: 'https://cdn.simpleicons.org/groq',
+    context: 'Depends on the selected text model',
+    audio: 'Up to 25 MB per audio upload on the free tier',
+    free: 'Free plan available',
+    note: 'Minutes depend on audio format/bitrate. Groq publishes model-specific request limits; check your console for your account allowance.',
+    usageUrl: 'https://console.groq.com/docs/speech-to-text',
+  },
+  openai: {
+    logo: 'https://cdn.simpleicons.org/openai',
+    context: '≈1.05M tokens (GPT-4.1 mini)',
+    audio: '≈222 minutes per US$1 at $0.0045/min transcription',
+    free: 'Pay-as-you-go API; no standard free quota',
+    note: 'API billing is separate from ChatGPT. Audio estimate excludes text processing and taxes.',
+    usageUrl: 'https://developers.openai.com/api/docs/pricing',
+  },
+  claude: {
+    logo: 'https://cdn.simpleicons.org/anthropic',
+    context: '200K tokens (Claude Sonnet 4.5)',
+    audio: 'Text only · no audio transcription in OmniVox',
+    free: 'Pay-as-you-go API; no standard free quota',
+    note: 'Claude is available in OmniVox for text processing only.',
+    usageUrl: 'https://docs.anthropic.com/en/docs/about-claude/pricing',
+  },
 };
 
 interface AIProviderSettingsProps { onContinue?: () => void; }
@@ -248,7 +277,7 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
             <button key={provider.id} type="button" onClick={() => setSelectedProvider(provider.id)} aria-pressed={selected} className={`group rounded-2xl border p-4 text-left transition-all ${selected ? 'border-cyan-500 bg-cyan-50 shadow-lg shadow-cyan-900/10 ring-2 ring-cyan-100' : 'border-slate-200 bg-white hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md'}`}>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <img src={`https://www.google.com/s2/favicons?domain=${info.logoDomain}&sz=64`} alt="" className="h-9 w-9 rounded-xl bg-white p-1.5 shadow-sm" />
+                  <img src={info.logo} alt="" className="h-9 w-9 rounded-xl bg-white p-1.5 shadow-sm" />
                   <div>
                     <p className="text-sm font-extrabold text-slate-900">{provider.name}</p>
                     <p className="text-[10px] text-slate-500">{provider.capabilities.includes('audio-transcription') ? 'Audio + Text' : 'Text only'}</p>
@@ -450,6 +479,7 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
                 <p className="mt-2 text-xs text-slate-500">
                   Supports: {AI_PROVIDERS[selectedProvider].capabilities.join(' · ')}
                 </p>
+                <a href={PROVIDER_OVERVIEW[selectedProvider].usageUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-semibold text-cyan-800 underline">View official limits & pricing ↗</a>
               </div>
 
               <div>
