@@ -511,7 +511,7 @@ export default function AIProviderSettings() {
           <li>Forgetting the passphrase means the saved keys cannot be recovered.</li>
           <li>Clearing browser site data may permanently erase the saved vault.</li>
           <li>Provider verification sends the key to OmniVox over HTTPS temporarily. The verification endpoint does not save the key or return it.</li>
-          <li>Saving a key here does not yet connect that provider to Voice Studio.</li>
+          <li>After saving, the provider is available in Voice Studio while your vault is unlocked.</li>
         </ul>
       </div>
     </section>
