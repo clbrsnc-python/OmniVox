@@ -85,7 +85,7 @@ const NAV_ITEMS: Array<{
 
 export default function App() {
   const [activeView, setActiveView] = useState<WorkspaceView>('studio');
-  const [entryStage, setEntryStage] = useState<'welcome' | 'connect' | 'studio'>(() => localStorage.getItem('omnivox_onboarding_complete') === 'yes' ? 'studio' : 'welcome');
+  const [entryStage, setEntryStage] = useState<'welcome' | 'connect' | 'studio'>(() => localStorage.getItem('omnivox_onboarding_complete') === 'yes' ? 'connect' : 'welcome');
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
 
   const [activeResult, setActiveResult] = useState<OmniVoxResult | null>(null);
@@ -415,7 +415,7 @@ export default function App() {
                 { title: 'Edit Sync', description: 'Refine transcript segments and synchronise your edits.', target: 'omnivox-edit-sync' },
                 { title: 'Ask OmniVox', description: 'Ask grounded questions about a completed transcript.', target: 'omnivox-ask' },
               ].map((card) => (
-                <button key={card.target} type="button" onClick={() => document.getElementById(card.target)?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="rounded-2xl border border-[#BBD6E0] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#1557C0] hover:shadow-md">
+                <button key={card.target} type="button" onClick={() => (document.getElementById(card.target) ?? document.getElementById('omnivox-voice-studio'))?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="rounded-2xl border border-[#BBD6E0] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#1557C0] hover:shadow-md">
                   <span className="text-base font-bold text-[#062430]">{card.title}</span>
                   <span className="mt-2 block text-sm leading-6 text-slate-600">{card.description}</span>
                   <span className="mt-4 inline-block text-xs font-bold text-[#1557C0]">Open section →</span>
