@@ -411,6 +411,7 @@ STRICT SCRIPT RULES:
     sourceLabel: params.sourceLabel,
     sourceType: params.sourceType,
     rawAsrTranscript,
+    model: params.textModel,
   });
 
   return {
@@ -519,7 +520,7 @@ ${JSON.stringify({
 
     try {
       const repairResponse = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model: params.model || 'gemini-2.5-flash',
         contents: repairPrompt,
         config: {
           systemInstruction:
@@ -602,6 +603,7 @@ export async function runSyncEdit(
     englishSegments: TranscriptSegment[];
     editedIndex: number;
     languageMode: LanguageMode;
+    model?: string;
   }
 ) {
   const { originalSegments, englishSegments, editedIndex, languageMode } = params;
@@ -680,6 +682,7 @@ export async function runAskGuardrail(
   params: {
     question: string;
     transcriptContext?: string;
+    model?: string;
   }
 ): Promise<AskGuardrailResponse> {
   const guardrailInstruction = `You are OmniVox ("Every Word into Work"), operating under strict Adda247 Session 16 Safety Guardrails.
