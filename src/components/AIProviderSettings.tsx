@@ -303,7 +303,7 @@ export default function AIProviderSettings({ onContinue }: AIProviderSettingsPro
             Welcome back
           </h3>
           <p className="mt-2 text-sm leading-6 text-slate-600">
-            Enter the private password you created for this device.
+            Enter the private vault password you created for this device.
           </p>
 
           <form onSubmit={handleUnlock} className="mt-5 space-y-4">
