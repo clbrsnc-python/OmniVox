@@ -24,6 +24,18 @@ import {
 import { SAMPLE_PRESETS } from '../data/dossierData.ts';
 import { AI_PROVIDERS, type AIProvider } from '../types/aiProviders.ts';
 import { getProviderKey } from '../utils/secureKeyVault.ts';
+type ModelTask = 'text' | 'audio';
+async function selectAvailableModel(provider: AIProvider, task: ModelTask, apiKey: string): Promise<string> {
+  const response = await fetch('/api/omnivox/select-model', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider, task, apiKey }),
+    cache: 'no-store',
+  });
+  const data = await response.json() as { ok?: boolean; model?: string; error?: string };
+  if (!response.ok || !data.ok || !data.model) throw new Error(data.error || 'OmniVox could not select a compatible model.');
+  return data.model;
+}
 import type {
   AskGuardrailResponse,
   LanguageMode,
@@ -302,7 +314,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
         }
         if (!textProvider) throw new Error('Choose a text provider in the provider selector below.');
         const key = await obtainProviderKey(textProvider);
-        const chosenModel = textModel || AI_PROVIDERS[textProvider].defaultTextModel;
+        const chosenModel = await selectAvailableModel(textProvider, 'text', key);\n        setTextModel(chosenModel);\n        localStorage.setItem('omnivox_text_model', chosenModel);
         setProcessingStage('Applying OmniVox RTCF rules and Bengali Unicode safeguards...');
         const res = await fetch('/api/omnivox/process-text', {
           method: 'POST',
@@ -337,8 +349,8 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
         if (!textProvider) throw new Error('Choose a text provider for structuring the transcript.');
         const audioKey = await obtainProviderKey(audioProvider);
         const textKey = await obtainProviderKey(textProvider);
-        const chosenAudioModel = audioModel || AI_PROVIDERS[audioProvider].defaultAudioModel || '';
-        const chosenTextModel = textModel || AI_PROVIDERS[textProvider].defaultTextModel;
+        const chosenAudioModel = await selectAvailableModel(audioProvider, 'audio', audioKey);\n        setAudioModel(chosenAudioModel);\n        localStorage.setItem('omnivox_audio_model', chosenAudioModel);
+        const chosenTextModel = await selectAvailableModel(textProvider, 'text', textKey);\n        setTextModel(chosenTextModel);\n        localStorage.setItem('omnivox_text_model', chosenTextModel);
         setProcessingStage('Stage 1/2: Transcribing speech · Stage 2/2: Structuring bilingual output...');
         const formData = new FormData();
         const filename =
@@ -400,7 +412,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
       if (!textProvider) throw new Error('Choose a text provider in the provider selector below.');
       const key = await obtainProviderKey(textProvider);
-      const chosenModel = textModel || AI_PROVIDERS[textProvider].defaultTextModel;
+      const chosenModel = await selectAvailableModel(textProvider, 'text', key);\n        setTextModel(chosenModel);\n        localStorage.setItem('omnivox_text_model', chosenModel);
       const res = await fetch('/api/omnivox/sync-edit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-OmniVox-Provider-Key': key },
@@ -450,7 +462,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
         .join('\n');
       if (!textProvider) throw new Error('Choose a text provider in the provider selector below.');
       const key = await obtainProviderKey(textProvider);
-      const chosenModel = textModel || AI_PROVIDERS[textProvider].defaultTextModel;
+      const chosenModel = await selectAvailableModel(textProvider, 'text', key);\n        setTextModel(chosenModel);\n        localStorage.setItem('omnivox_text_model', chosenModel);
       const res = await fetch('/api/omnivox/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-OmniVox-Provider-Key': key },
@@ -527,7 +539,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               <option value="">Choose text provider</option>
               {Object.values(AI_PROVIDERS).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            {textProvider && <input value={textModel} onChange={(e) => { setTextModel(e.target.value); localStorage.setItem('omnivox_text_model', e.target.value); }} placeholder={AI_PROVIDERS[textProvider].defaultTextModel} aria-label="Text model ID (editable)" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
+            {textProvider && <p className="mt-2 rounded-lg bg-white px-3 py-2 text-xs text-slate-600">Model selection: <strong className="text-emerald-700">Automatic</strong> · OmniVox checks your key and selects a compatible text model when needed.</p>}
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">Audio AI · transcription</label>
@@ -535,10 +547,10 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               <option value="">Choose audio provider</option>
               {(['gemini', 'groq', 'openai'] as const).map((id) => <option key={id} value={id}>{AI_PROVIDERS[id].name}</option>)}
             </select>
-            {audioProvider && <input value={audioModel} onChange={(e) => { setAudioModel(e.target.value); localStorage.setItem('omnivox_audio_model', e.target.value); }} placeholder={AI_PROVIDERS[audioProvider].defaultAudioModel} aria-label="Audio model ID (editable)" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
+            {audioProvider && <p className="mt-2 rounded-lg bg-white px-3 py-2 text-xs text-slate-600">Model selection: <strong className="text-emerald-700">Automatic</strong> · OmniVox selects an audio transcription model supported by your account.</p>}
           </div>
         </div>
-        <p className="mt-2 text-[11px] leading-4 text-slate-600">Model IDs are editable. Use a model ID enabled for your API key; provider availability and billing are controlled by your provider.</p>
+        <p className="mt-2 text-[11px] leading-4 text-slate-600">You choose the AI provider; OmniVox automatically checks available models and selects one suited to each task. Model availability and billing are controlled by your provider.</p>
       </section>
       {/* 3 Compact Interactive Input Mode Cards */}
       <div
