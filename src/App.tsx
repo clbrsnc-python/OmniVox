@@ -26,7 +26,7 @@ const ONBOARDING_STARTED_KEY = 'omnivox_onboarding_started';
 
 export default function App() {
   const [showVaultPrompt, setShowVaultPrompt] = useState(false);
-  const [entryStage, setEntryStage] = useState<'welcome' | 'connect' | 'studio'>(() => localStorage.getItem('omnivox_onboarding_complete') === 'yes' ? 'studio' : sessionStorage.getItem(ONBOARDING_STARTED_KEY) === 'yes' ? 'connect' : 'welcome');
+  const [entryStage, setEntryStage] = useState<'welcome' | 'connect' | 'studio'>('welcome');
 
   const [activeResult, setActiveResult] = useState<OmniVoxResult | null>(() => {
     try {
