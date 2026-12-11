@@ -536,7 +536,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               <option value="">Choose audio provider</option>
               {(['gemini', 'groq', 'openai'] as const).map((id) => <option key={id} value={id}>{AI_PROVIDERS[id].name}</option>)}
             </select>
-            {audioProvider && <input aria-label="Audio model" value={audioModel} onChange={(e) => { setAudioModel(e.target.value); localStorage.setItem('omnivox_audio_model', e.target.value); }} placeholder={AI_PROVIDERS[audioProvider].defaultAudioModel} aria-label="Audio model ID (editable)" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
+            {audioProvider && <input value={audioModel} onChange={(e) => { setAudioModel(e.target.value); localStorage.setItem('omnivox_audio_model', e.target.value); }} placeholder={AI_PROVIDERS[audioProvider].defaultAudioModel} aria-label="Audio model ID (editable)" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs" />}
           </div>
         </div>
         <p className="mt-2 text-[11px] leading-4 text-slate-600">Model IDs are editable. Use any model enabled for your API key; provider availability and billing are controlled by your provider.</p>
