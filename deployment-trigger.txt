@@ -1,1 +1,1 @@
-Deployment trigger after OmniVox welcome and provider onboarding merge. No application behavior is changed by this file.
+Deployment trigger after OmniVox welcome copy, live voice capture feature and footer update. No application behavior is changed by this file.
