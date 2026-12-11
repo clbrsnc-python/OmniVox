@@ -303,6 +303,12 @@ async function transcribeWithWhisper(params: {
       'prompt',
       'প্রমিত বাংলা লিপিতে নির্ভুলভাবে লিখুন। রোমানাইজ বা দেবনাগরী করবেন না।'
     );
+  } else if (params.languageMode === 'Bengali') {
+    formData.append('language', 'bn');
+    formData.append('prompt', 'প্রমিত বাংলা লিপিতে হুবহু লিখুন। ইংরেজি শব্দ ইংরেজিতেই রাখুন।');
+  } else if (params.languageMode === 'Hindi') {
+    formData.append('language', 'hi');
+    formData.append('prompt', 'हिन्दी को देवनागरी लिपि में सही-सही लिखें। अंग्रेज़ी शब्द अंग्रेज़ी में ही रखें।');
   } else if (params.languageMode === 'Mixed (Bengali+Eng)') {
     formData.append(
       'prompt',
@@ -371,10 +377,11 @@ export async function transcribeAudioWithSafeguards(
     const base64Audio = uint8ArrayToBase64(params.audioBytes);
     const transcribePrompt = `Transcribe this academic/professional audio recording accurately.
 STRICT SCRIPT RULES:
-1. Transcribe all spoken Bengali words strictly in Standard Bengali Unicode script (প্রমিত বাংলা লিপি, U+0980–U+09FF) with accurate conjuncts (যুক্তাক্ষর).
-2. NEVER Romanize Bengali into Latin letters (no Banglish).
-3. NEVER write Bengali in Devanagari/Hindi script.
-4. Keep English technical or domain terms in English as spoken.
+1. Support only English, Bengali and Hindi speech.
+2. Write Bengali strictly in Standard Bengali Unicode script (প্রমিত বাংলা লিপি, U+0980–U+09FF), with accurate conjuncts (যুক্তাক্ষর); never romanize Bengali or write it in Devanagari.
+3. Write Hindi in Devanagari script; never romanize Hindi.
+4. Write English in standard Latin script. Keep English technical or domain terms in English as spoken.
+5. Do not translate unless the selected language mode requests translation.
 5. Mark speaker changes (Speaker 1, Speaker 2) and approximate [MM:SS] timestamps.
 6. If any segment is muffled, overlapping, or unintelligible, NEVER guess — write [inaudible — MM:SS].
 7. Requested language context: ${params.languageMode}. Style hint: ${params.mode}.`;
