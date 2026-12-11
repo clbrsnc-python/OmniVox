@@ -8,7 +8,6 @@ import { VoiceStudio } from './components/VoiceStudio.tsx';
 
 import {
   INITIAL_QC_TRACKING_ROWS,
-  SUBMISSION_CHECKLIST,
 } from './data/dossierData.ts';
 
 import type {
@@ -22,13 +21,30 @@ import type {
 
 
 const QC_STORAGE_KEY = 'omnivox_qc_tracking_rows_v1';
-const CHECKLIST_STORAGE_KEY = 'omnivox_submission_checklist_v1';
+const SESSION_RESULT_KEY = 'omnivox_active_result_session_v1';
+const ONBOARDING_STARTED_KEY = 'omnivox_onboarding_started';
 
 export default function App() {
   const [showVaultPrompt, setShowVaultPrompt] = useState(false);
-  const [entryStage, setEntryStage] = useState<'welcome' | 'connect' | 'studio'>(() => localStorage.getItem('omnivox_onboarding_complete') === 'yes' ? 'studio' : 'welcome');
+  const [entryStage, setEntryStage] = useState<'welcome' | 'connect' | 'studio'>(() => localStorage.getItem('omnivox_onboarding_complete') === 'yes' ? 'studio' : sessionStorage.getItem(ONBOARDING_STARTED_KEY) === 'yes' ? 'connect' : 'welcome');
 
-  const [activeResult, setActiveResult] = useState<OmniVoxResult | null>(null);
+  const [activeResult, setActiveResult] = useState<OmniVoxResult | null>(() => {
+    try {
+      const saved = sessionStorage.getItem(SESSION_RESULT_KEY);
+      return saved ? JSON.parse(saved) as OmniVoxResult : null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (activeResult) sessionStorage.setItem(SESSION_RESULT_KEY, JSON.stringify(activeResult));
+      else sessionStorage.removeItem(SESSION_RESULT_KEY);
+    } catch {
+      // Session storage is best-effort; the active result remains in React state.
+    }
+  }, [activeResult]);
 
   const [studioPrefill, setStudioPrefill] = useState<{
     text: string;
@@ -56,21 +72,7 @@ export default function App() {
     return INITIAL_QC_TRACKING_ROWS;
   });
 
-  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>(() => {
-    try {
-      const saved = localStorage.getItem(CHECKLIST_STORAGE_KEY);
 
-      if (saved) {
-        return JSON.parse(saved) as Record<string, boolean>;
-      }
-    } catch {
-      // Default checked per dossier final verification.
-    }
-
-    return Object.fromEntries(
-      SUBMISSION_CHECKLIST.map((c) => [c.id, true])
-    );
-  });
 
   useEffect(() => {
     try {
@@ -80,16 +82,7 @@ export default function App() {
     }
   }, [qcRows]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        CHECKLIST_STORAGE_KEY,
-        JSON.stringify(checkedItems)
-      );
-    } catch {
-      // Ignore storage quota errors.
-    }
-  }, [checkedItems]);
+
 
   const handleLogResultToQc = (res: OmniVoxResult) => {
     const status: QcDeliveryStatus =
@@ -126,19 +119,19 @@ export default function App() {
     setQcRows((prev) => [newRow, ...prev]);
   };
 
-  if (entryStage === 'welcome') return <WelcomeScreen onConnect={() => { localStorage.setItem('omnivox_onboarding_complete', 'yes'); setEntryStage('connect'); }} />;
+  if (entryStage === 'welcome') return <WelcomeScreen onConnect={() => { sessionStorage.setItem(ONBOARDING_STARTED_KEY, 'yes'); setEntryStage('connect'); }} />;
 
   if (entryStage === 'connect') {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#061D2A] via-[#0B3445] to-[#123F56] px-4 py-8 sm:px-8">
         <div className="mx-auto max-w-5xl">
-          <button type="button" onClick={() => { localStorage.setItem('omnivox_onboarding_complete', 'yes'); setEntryStage('studio'); }} className="mb-6 text-sm font-semibold text-cyan-200 hover:text-white">← Back to Studio</button>
+          <button type="button" onClick={() => { localStorage.setItem('omnivox_onboarding_complete', 'yes'); sessionStorage.removeItem(ONBOARDING_STARTED_KEY); setEntryStage('studio'); }} className="mb-6 text-sm font-semibold text-cyan-200 hover:text-white">← Back to Studio</button>
           <div className="mb-6 rounded-2xl border border-white/10 bg-white/5 p-6 text-white">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-200">Provider settings</p>
             <h1 className="mt-2 text-3xl font-extrabold">Connect a provider</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Choose a provider, follow the short guide, and save your own key. You can return to your Studio at any time.</p>
           </div>
-          <AIProviderSettings onContinue={() => { localStorage.setItem('omnivox_onboarding_complete', 'yes'); setEntryStage('studio'); }} />
+          <AIProviderSettings onContinue={() => { localStorage.setItem('omnivox_onboarding_complete', 'yes'); sessionStorage.removeItem(ONBOARDING_STARTED_KEY); setEntryStage('studio'); }} />
         </div>
       </div>
     );
