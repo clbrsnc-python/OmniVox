@@ -207,6 +207,24 @@ export default function App() {
     setMobileNavOpen(false);
   };
 
+  if (entryStage === 'welcome') return <WelcomeScreen onConnect={() => setEntryStage('connect')} />;
+
+  if (entryStage === 'connect') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-[#061D2A] via-[#0B3445] to-[#123F56] px-4 py-8 sm:px-8">
+        <div className="mx-auto max-w-5xl">
+          <button type="button" onClick={() => setEntryStage('welcome')} className="mb-6 text-sm font-semibold text-cyan-200 hover:text-white">← Back to welcome</button>
+          <div className="mb-6 rounded-2xl border border-white/10 bg-white/5 p-6 text-white">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-200">Step 1 · Connect your AI</p>
+            <h1 className="mt-2 text-3xl font-extrabold">Bring your preferred AI agent</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Choose a provider, follow its quick guide to get an API key, then verify and save it. You can connect more than one provider.</p>
+          </div>
+          <AIProviderSettings onContinue={() => { localStorage.setItem('omnivox_onboarding_complete', 'yes'); setEntryStage('studio'); setActiveView('studio'); }} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col bg-gradient-to-b from-[#DFEEF2] via-[#E6F2F5] to-[#EDF5F8] text-[#062430]">
 
@@ -389,15 +407,32 @@ export default function App() {
         {/* Active Viewport */}
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 min-w-0">
 
+          {/* Three primary Studio entry cards */}
+          {activeView === 'studio' && (
+            <section className="mb-6 grid grid-cols-1 gap-3 md:grid-cols-3 no-print">
+              {[
+                { title: 'Voice Studio', description: 'Transcribe recordings, process text and translate content.', target: 'omnivox-voice-studio' },
+                { title: 'Edit Sync', description: 'Refine transcript segments and synchronise your edits.', target: 'omnivox-edit-sync' },
+                { title: 'Ask OmniVox', description: 'Ask grounded questions about a completed transcript.', target: 'omnivox-ask' },
+              ].map((card) => (
+                <button key={card.target} type="button" onClick={() => document.getElementById(card.target)?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="rounded-2xl border border-[#BBD6E0] bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#1557C0] hover:shadow-md">
+                  <span className="text-base font-bold text-[#062430]">{card.title}</span>
+                  <span className="mt-2 block text-sm leading-6 text-slate-600">{card.description}</span>
+                  <span className="mt-4 inline-block text-xs font-bold text-[#1557C0]">Open section →</span>
+                </button>
+              ))}
+            </section>
+          )}
+
           {/* Voice Studio */}
           {activeView === 'studio' && (
-            <VoiceStudio
+            <div id="omnivox-voice-studio"><VoiceStudio
               result={activeResult}
               onResultChange={setActiveResult}
               onLogToQc={handleLogResultToQc}
               prefillInput={studioPrefill}
               onPrefillConsumed={() => setStudioPrefill(null)}
-            />
+            /></div>
           )}
 
           {/* Intake & QC Sheet */}
