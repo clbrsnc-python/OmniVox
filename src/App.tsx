@@ -21,30 +21,15 @@ import type {
 
 
 const QC_STORAGE_KEY = 'omnivox_qc_tracking_rows_v1';
-const SESSION_RESULT_KEY = 'omnivox_active_result_session_v1';
 const ONBOARDING_STARTED_KEY = 'omnivox_onboarding_started';
 
 export default function App() {
   const [showVaultPrompt, setShowVaultPrompt] = useState(false);
   const [entryStage, setEntryStage] = useState<'welcome' | 'connect' | 'studio'>('welcome');
 
-  const [activeResult, setActiveResult] = useState<OmniVoxResult | null>(() => {
-    try {
-      const saved = sessionStorage.getItem(SESSION_RESULT_KEY);
-      return saved ? JSON.parse(saved) as OmniVoxResult : null;
-    } catch {
-      return null;
-    }
-  });
-
-  useEffect(() => {
-    try {
-      if (activeResult) sessionStorage.setItem(SESSION_RESULT_KEY, JSON.stringify(activeResult));
-      else sessionStorage.removeItem(SESSION_RESULT_KEY);
-    } catch {
-      // Session storage is best-effort; the active result remains in React state.
-    }
-  }, [activeResult]);
+  // Processed transcripts live only in the current in-memory workspace.
+  // Reloading or reopening OmniVox starts a clean session by design.
+  const [activeResult, setActiveResult] = useState<OmniVoxResult | null>(null);
 
   const [studioPrefill, setStudioPrefill] = useState<{
     text: string;
