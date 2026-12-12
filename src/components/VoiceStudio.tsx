@@ -15,8 +15,6 @@ import {
   Printer,
   RefreshCw,
   Send,
-  ShieldAlert,
-  ShieldCheck,
   Square,
   Upload,
   X,
@@ -533,7 +531,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   ];
 
   const activeModeLabel =
-    inputModeCards.find((c) => c.id === inputTab)?.title ?? 'Paste Transcript';
+    inputModeCards.find((c) => c.id === inputTab)?.title ?? 'Upload Audio';
 
   return (
     <div className="space-y-5">
@@ -914,9 +912,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
             Your workspace is ready
           </h2>
           <p className="text-sm text-slate-600 max-w-xl mx-auto">
-            Upload a 5–10 minute phone Voice Recorder clip, record directly, or test one of the
-            academic presets above. OmniVox preserves standard Bengali Unicode script (প্রমিত বাংলা
-            লিপি) strictly separate from its synchronized English translation.
+            Upload an audio file or record your voice. OmniVox will show the original transcript first, followed by the English translation and useful notes.
           </p>
         </section>
       )}
