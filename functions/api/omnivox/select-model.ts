@@ -11,12 +11,12 @@ const PROVIDERS: Record<Provider, { url: string; headers: (key: string) => Recor
 
 const PREFERRED: Record<Provider, { text: string[]; audio: string[] }> = {
   gemini: { text: ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash'], audio: ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash'] },
-  groq: { text: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'], audio: ['whisper-large-v3-turbo', 'whisper-large-v3', 'distil-whisper-large-v3-en'] },
+  groq: { text: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'], audio: ['whisper-large-v3', 'whisper-large-v3-turbo'] },
   openai: { text: ['gpt-4.1-mini', 'gpt-4o-mini', 'gpt-4.1'], audio: ['gpt-4o-mini-transcribe', 'gpt-4o-transcribe', 'whisper-1'] },
   claude: { text: ['claude-sonnet-4-5', 'claude-3-7-sonnet-latest'], audio: [] },
 };
 
-function supportsTask(provider: Provider, task: Task, model: any): boolean {
+function supportsTask(provider: Provider, task: Task, model: any, languageMode?: string): boolean {
   const id = String(model.id || model.name || '').replace(/^models\//, '');
   const lower = id.toLowerCase();
   if (provider === 'gemini') {
@@ -30,7 +30,11 @@ function supportsTask(provider: Provider, task: Task, model: any): boolean {
     // non-chat models (for example Orpheus). A model being listed does not
     // mean it can serve OmniVox's text-structuring chat-completions task.
     if (task === 'audio') {
-      return /^(whisper-large-v3(-turbo)?|distil-whisper-large-v3-en)$/.test(lower);
+      if (!/^(whisper-large-v3|whisper-large-v3-turbo)$/.test(lower)) return false;
+      // Bengali, Hindi and mixed-language recordings use the full multilingual
+      // model only. Never expose English-only Distil Whisper for these modes.
+      if (languageMode && languageMode !== 'English') return lower === 'whisper-large-v3';
+      return true;
     }
     const chatModel =
       /^(llama-|mixtral-|gemma2-|deepseek-)/i.test(lower) ||
@@ -52,7 +56,7 @@ function modelId(provider: Provider, model: any): string {
 }
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
-  let body: { provider?: Provider; apiKey?: string; task?: Task };
+  let body: { provider?: Provider; apiKey?: string; task?: Task; languageMode?: string };
   try { body = await context.request.json() as typeof body; }
   catch { return jsonResponse({ ok: false, error: 'Invalid model-selection request.' }, 400); }
 
@@ -73,7 +77,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     }
     const payload = await response.json() as { models?: any[]; data?: any[] };
     const available = (provider === 'gemini' ? payload.models || [] : payload.data || [])
-      .filter((model) => supportsTask(provider, task, model))
+      .filter((model) => supportsTask(provider, task, model, body.languageMode))
       .map((model) => modelId(provider, model))
       .filter(Boolean);
     const preferred = PREFERRED[provider][task];
