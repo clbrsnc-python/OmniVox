@@ -65,7 +65,7 @@ export const STRUCTURED_OUTPUT_SCHEMA = {
   properties: {
     status: {
       type: Type.STRING,
-      description: 'Either "Completed" or "Escalated".',
+      description: 'Always "Completed" for non-empty source transcript processing. Escalation is reserved for follow-up Q&A, not this schema.',
     },
     detectedLanguages: {
       type: Type.STRING,
