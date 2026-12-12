@@ -537,7 +537,9 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
   return (
     <div className="space-y-5">
-      <section className="no-print rounded-xl border border-cyan-200 bg-cyan-50/60 p-3.5">
+      <details className="no-print rounded-xl border border-cyan-200 bg-cyan-50/60 p-3.5">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-800">AI provider settings <span className="ml-1 text-xs font-normal text-slate-500">· configure once</span></summary>
+        <section className="pt-3">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-800">Your AI providers</h3>
           <span className="text-[11px] text-slate-500">Uses your saved API keys</span>
@@ -561,7 +563,8 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           </div>
         </div>
         <p className="mt-2 text-[11px] leading-4 text-slate-600">You choose the AI provider; OmniVox automatically checks available models and selects one suited to each task. Model availability and billing are controlled by your provider.</p>
-      </section>
+        </section>
+      </details>
       {/* 3 Compact Interactive Input Mode Cards */}
       <div
         className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 no-print"
