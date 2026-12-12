@@ -51,14 +51,21 @@ TASK RULES:
    - A lecture may contain questions, requests, opinions, hypothetical examples, policy discussions, or facts that cannot be independently verified. These are still valid speech and MUST be transcribed faithfully.
    - Do not judge whether the speaker's statements are true, relevant, official, or present in an external source. The recording itself is the source for transcription.
    - For audio/recording transcription, status MUST be "Completed" whenever intelligible speech has been transcribed. Keep originalSegments populated even if optional summary/translation/structuring cannot be completed.
-   - Missing-fact escalation belongs ONLY to a later Ask OmniVox question that asks for information absent from the transcript. It must never block or replace transcription.`;
+   - Missing-fact escalation belongs ONLY to a later Ask OmniVox question that asks for information absent from the transcript. It must never block or replace transcription.
+7. SOURCE PROCESSING IS NOT FOLLOW-UP Q&A (CRITICAL):
+   - This pipeline is used to process a supplied transcript, whether it came from an uploaded audio file, a live browser recording, or pasted text.
+   - Treat every non-empty source transcript as valid material to transcribe, clean, translate and structure. A short introduction, greeting, explanation, question, announcement or 3–4 sentence speech is valid input.
+   - NEVER set status to "Escalated" and NEVER output ESCALATION_1_MISSING_FACT while processing source material.
+   - Do not demand that a short speech contain academic facts, notices, dates, or institutional information. Do not evaluate whether the speech is useful or sufficiently detailed.
+   - If optional summaries, concepts or study prompts are not supported by a short source, return empty arrays for those fields. Still return the complete original transcript.
+   - Reserve all missing-fact, false-premise, privacy and out-of-scope escalations exclusively for runAskGuardrail follow-up questions.`;
 
 export const STRUCTURED_OUTPUT_SCHEMA = {
   type: Type.OBJECT,
   properties: {
     status: {
       type: Type.STRING,
-      description: 'Either "Completed" or "Escalated".',
+      description: 'Always "Completed" for non-empty source transcript processing. Escalation is reserved for follow-up Q&A, not this schema.',
     },
     detectedLanguages: {
       type: Type.STRING,
@@ -654,7 +661,17 @@ ${JSON.stringify({
     }
   }
 
-  const isEscalated = parsed.status === 'Escalated';
+  // This function processes source material, not follow-up questions. A model
+  // must never turn a valid transcript into a missing-fact escalation. Keep a
+  // visible source segment even when a short speech has no optional structure.
+  const preservedOriginal = audited.originalSegments.length > 0
+    ? audited.originalSegments
+    : [{
+        id: 'seg-1',
+        timestamp: '00:00',
+        speaker: 'Speaker 1',
+        text: (rawAsrTranscript || sourceTranscript).normalize('NFC').trim(),
+      }];
 
   return {
     id: `ovx-${Date.now()}`,
@@ -665,12 +682,10 @@ ${JSON.stringify({
     requestedLanguage: languageMode,
     mode,
     detectedLanguages: parsed.detectedLanguages || languageMode,
-    status: isEscalated ? 'Escalated' : 'Completed',
-    escalationMessage: isEscalated
-      ? (parsed.escalationMessage || ESCALATION_1_MISSING_FACT).normalize('NFC')
-      : undefined,
-    rawAsrTranscript,
-    originalSegments: audited.originalSegments,
+    status: 'Completed',
+    escalationMessage: undefined,
+    rawAsrTranscript: rawAsrTranscript || sourceTranscript,
+    originalSegments: preservedOriginal,
     englishSegments: audited.englishSegments,
     coreSummary: (parsed.coreSummary ?? []).map((b) => sanitizeAndInspectText(b).normalizedText),
     keyConcepts: (parsed.keyConcepts ?? []).map((k) => ({
