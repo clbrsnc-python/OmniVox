@@ -32,7 +32,11 @@ function supportsTask(provider: Provider, task: Task, model: any): boolean {
     if (task === 'audio') {
       return /^(whisper-large-v3(-turbo)?|distil-whisper-large-v3-en)$/.test(lower);
     }
-    const chatModel = /^(llama-|meta-llama\\/|mixtral-|gemma2-|qwen\\/|deepseek-.*(distill|instruct)|moonshotai\\/.*instruct)/i.test(lower);
+    const chatModel =
+      /^(llama-|mixtral-|gemma2-|deepseek-)/i.test(lower) ||
+      lower.startsWith('meta-llama/') ||
+      lower.startsWith('qwen/') ||
+      (lower.startsWith('moonshotai/') && lower.includes('instruct'));
     const nonChatModel = /(whisper|guard|embed|speech|tts|audio|transcribe|orpheus|canopylabs|playai|parler|voice|asr)/i.test(lower);
     return chatModel && !nonChatModel;
   }
