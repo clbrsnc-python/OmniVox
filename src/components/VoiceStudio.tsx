@@ -52,7 +52,7 @@ import {
 
 interface VoiceStudioProps {
   result: OmniVoxResult | null;
-  onResultChange: (next: OmniVoxResult) => void;
+  onResultChange: (next: OmniVoxResult | null) => void;
   onLogToQc: (res: OmniVoxResult) => void;
   prefillInput?: {
     text: string;
@@ -87,7 +87,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   onPrefillConsumed,
   onUnlockRequired,
 }) => {
-  const [inputTab, setInputTab] = useState<InputTab>('text');
+  const [inputTab, setInputTab] = useState<InputTab>('audio');
   const [userRole, setUserRole] = useState<UserRole>('Faculty');
   const [languageMode, setLanguageMode] = useState<LanguageMode>('Mixed (Bengali+Eng)');
   const [transcriptMode, setTranscriptMode] = useState<TranscriptMode>('Clean');
@@ -103,8 +103,8 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   };
 
   // Text input state
-  const [rawText, setRawText] = useState<string>(SAMPLE_PRESETS[0].text);
-  const [sourceLabel, setSourceLabel] = useState<string>(SAMPLE_PRESETS[0].sourceLabel);
+  const [rawText, setRawText] = useState<string>('');
+  const [sourceLabel, setSourceLabel] = useState<string>('');
 
   // Audio upload state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -577,7 +577,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setInputTab(card.id)}
+              onClick={() => { setInputTab(card.id); onResultChange(null); setErrorMessage(null); setAskHistory([]); setEditingIndex(null); }}
               className={`group flex items-center gap-3.5 p-3.5 rounded-xl border text-left transition-all duration-150 cursor-pointer min-w-0 ${
                 active
                   ? 'bg-[#062430] border-[#062430] text-white shadow-[0_6px_18px_rgba(6,36,48,0.16)]'
@@ -916,7 +916,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
       {!isProcessing && !result && (
         <section className="bg-[#F7FBFD] border border-[#BBD6E0] rounded-xl p-10 text-center space-y-3">
           <h2 className="text-base font-semibold text-slate-900">
-            Ready to convert Bengali–English speech into structured work
+            Your workspace is ready
           </h2>
           <p className="text-sm text-slate-600 max-w-xl mx-auto">
             Upload a 5–10 minute phone Voice Recorder clip, record directly, or test one of the
@@ -1048,64 +1048,28 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 </div>
               </div>
 
-              {/* Bengali Script Safeguard Verification Bar */}
-              <div className="px-5 py-3 bg-[#E7F3F7] border-b border-[#C4DCE4] space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-                    {result.safeguard.passed ? (
-                      <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                    ) : (
-                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                    )}
-                    <span>
-                      Bengali Script Safeguard:{' '}
-                      <span
-                        className={
-                          result.safeguard.passed ? 'text-emerald-700' : 'text-amber-700'
-                        }
-                      >
-                        {result.safeguard.passed
-                          ? result.safeguard.autoRepaired
-                            ? 'Verified (Auto-Repaired)'
-                            : 'Verified Clean'
-                          : 'Review Recommended'}
-                      </span>
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 font-mono tabular-nums">
-                    <span>{result.safeguard.encodingStandard}</span>
-                    <span>Bengali Glyphs: {result.safeguard.bengaliCharCount}</span>
-                    <span>Conjuncts (যুক্তাক্ষর): {result.safeguard.conjunctCount}</span>
-                    <span>Devanagari Leaks: {result.safeguard.devanagariLeakCount}</span>
-                    <span>ANSI Artifacts: {result.safeguard.legacyAnsiArtifactCount}</span>
-                    <span>
-                      Parity: {result.safeguard.translationParityValid ? '1:1 Synced' : 'Check'}
-                    </span>
-                    {result.safeguard.inaudibleFlagCount > 0 && (
-                      <span className="text-amber-700 font-semibold">
-                        Inaudible Flags: {result.safeguard.inaudibleFlagCount}
-                      </span>
-                    )}
-                  </div>
+              {/* Technical checks are available on demand, not in the main reading flow. */}
+              <details className="border-b border-[#C4DCE4] bg-[#F4F9FB] px-5 py-3">
+                <summary className="cursor-pointer text-xs font-semibold text-slate-600">
+                  Quality & Bengali text checks · {result.safeguard.passed ? 'Passed' : 'Review recommended'}
+                </summary>
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-600">
+                  <span>{result.safeguard.encodingStandard}</span>
+                  <span>Bengali characters: {result.safeguard.bengaliCharCount}</span>
+                  <span>Conjuncts: {result.safeguard.conjunctCount}</span>
+                  <span>Translation sync: {result.safeguard.translationParityValid ? 'Matched' : 'Check'}</span>
+                  <span>Inaudible markers: {result.safeguard.inaudibleFlagCount}</span>
+                  {result.safeguard.warnings.map((w, idx) => <p key={idx} className="w-full text-amber-800">{w}</p>)}
                 </div>
-
-                {result.safeguard.warnings.length > 0 && (
-                  <div className="text-xs text-amber-800 space-y-0.5 pt-1">
-                    {result.safeguard.warnings.map((w, idx) => (
-                      <p key={idx}>Note: {w}</p>
-                    ))}
-                  </div>
-                )}
-              </div>
+              </details>
 
               {/* Dual-Column Strict Separation: Original Transcript vs Parallel English Translation */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+              <div className="grid grid-cols-1 divide-y divide-slate-200">
                 {/* Column 1: Original Transcript (Editable with Sync) */}
                 <div className="p-5 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-slate-900">
-                      1. Original Transcript
+                      Original transcript · Bengali / source language
                     </h3>
                     <span className="text-xs text-slate-500 no-print">
                       Click any line to edit & sync English
@@ -1207,7 +1171,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 <div className="p-5 space-y-4 bg-slate-50/30">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-slate-900">
-                      2. English Translation
+                      English translation
                     </h3>
                     <span className="text-xs text-slate-500">
                       Strictly separated · 1:1 timestamp parity
@@ -1250,7 +1214,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               {/* Section 3: Structured Work Output */}
               <div className="border-t border-slate-200 p-5 space-y-5">
                 <h3 className="text-sm font-semibold text-slate-900">
-                  3. Structured Work Output (Key Notes & Action Items)
+                  Key takeaways from your recording
                 </h3>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1342,10 +1306,10 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">
-                    Grounded Follow-Up & Guardrail Verification
+                    Ask a question about this transcript
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Ask questions strictly answered from this transcript, or test refusal traps.
+                    Ask OmniVox to explain or summarise something from this recording.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
