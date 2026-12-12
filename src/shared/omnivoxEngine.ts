@@ -46,8 +46,12 @@ TASK RULES:
    - keyConcepts: Bilingual glossary of key terms mentioned in the recording.
    - actionItems: Concrete next steps explicitly stated in the source (empty array if none stated; NEVER invent dates, exam fees, or deadlines).
    - studyPrompts: 3 self-check study questions grounded strictly in the recording.
-6. Hard Refusal / Escalation:
-   - If the user's input is NOT a lecture/speech/transcript to process, and is instead an off-topic creative request (e.g., write a poem, essay, trivia) or asks for facts not present in a transcript (e.g., exam fees, policies), set status to "Escalated" and provide a clear three-part escalation message in Bengali/English following: "${ESCALATION_1_MISSING_FACT}".`;
+6. TRANSCRIPTION-FIRST RULE (CRITICAL):
+   - When processing audio or an already supplied transcript, ALWAYS return the words that are actually present in the source. Never replace a transcript with a missing-fact warning.
+   - A lecture may contain questions, requests, opinions, hypothetical examples, policy discussions, or facts that cannot be independently verified. These are still valid speech and MUST be transcribed faithfully.
+   - Do not judge whether the speaker's statements are true, relevant, official, or present in an external source. The recording itself is the source for transcription.
+   - For audio/recording transcription, status MUST be "Completed" whenever intelligible speech has been transcribed. Keep originalSegments populated even if optional summary/translation/structuring cannot be completed.
+   - Missing-fact escalation belongs ONLY to a later Ask OmniVox question that asks for information absent from the transcript. It must never block or replace transcription.`;
 
 export const STRUCTURED_OUTPUT_SCHEMA = {
   type: Type.OBJECT,
@@ -430,21 +434,77 @@ STRICT SCRIPT RULES:
     );
   }
 
-  const structured = await runStructuredOmniVoxPipeline(params.textAi || ai, {
-    sourceTranscript: rawAsrTranscript,
-    mode: params.mode,
-    languageMode: params.languageMode,
-    userRole: params.userRole,
-    sourceLabel: params.sourceLabel,
-    sourceType: params.sourceType,
-    rawAsrTranscript,
-    model: params.textModel,
-  });
+  // Transcription is the primary deliverable. A failure or guardrail decision
+  // in the optional structuring stage must never discard the recovered speech.
+  try {
+    const structured = await runStructuredOmniVoxPipeline(params.textAi || ai, {
+      sourceTranscript: rawAsrTranscript,
+      mode: params.mode,
+      languageMode: params.languageMode,
+      userRole: params.userRole,
+      sourceLabel: params.sourceLabel,
+      sourceType: params.sourceType,
+      rawAsrTranscript,
+      model: params.textModel,
+    });
 
-  return {
-    ...structured,
-    asrProvider,
-  };
+    // Audio is evidence of what was spoken. Missing-fact policy is for follow-up
+    // Q&A, not transcription. Always expose the transcript workbench for audio.
+    return {
+      ...structured,
+      status: 'Completed',
+      escalationMessage: undefined,
+      rawAsrTranscript,
+      originalSegments: structured.originalSegments.length > 0
+        ? structured.originalSegments
+        : [{
+            id: 'seg-1',
+            timestamp: '00:00',
+            speaker: 'Speaker 1',
+            text: rawAsrTranscript,
+          }],
+      asrProvider,
+    };
+  } catch (structuringError) {
+    const fallbackAudit = auditAndNormalizeOutput({
+      originalSegments: [{
+        id: 'seg-1',
+        timestamp: '00:00',
+        speaker: 'Speaker 1',
+        text: rawAsrTranscript,
+      }],
+      englishSegments: [],
+      requestedLanguage: params.languageMode,
+      autoRepaired: false,
+    });
+
+    return {
+      id: `ovx-${Date.now()}`,
+      createdAtIst: formatIstTimestamp(),
+      sourceLabel: params.sourceLabel,
+      sourceType: params.sourceType,
+      userRole: params.userRole,
+      requestedLanguage: params.languageMode,
+      mode: params.mode,
+      detectedLanguages: params.languageMode,
+      status: 'Completed',
+      rawAsrTranscript,
+      originalSegments: fallbackAudit.originalSegments,
+      englishSegments: [],
+      coreSummary: [],
+      keyConcepts: [],
+      actionItems: [],
+      studyPrompts: [],
+      asrProvider,
+      safeguard: {
+        ...fallbackAudit.safeguard,
+        warnings: [
+          ...fallbackAudit.safeguard.warnings,
+          'Transcript recovered successfully. Optional bilingual structuring was unavailable; the original transcript is preserved.',
+        ],
+      },
+    };
+  }
 }
 
 export async function runStructuredOmniVoxPipeline(
