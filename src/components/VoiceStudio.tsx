@@ -771,30 +771,22 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-900 font-bengali focus:outline-none focus:border-[#1557C0] focus:ring-2 focus:ring-[#1557C0]/10 resize-y"
               />
 
-              {/* Dossier Academic Presets */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-xs text-slate-500 mr-1">Dossier presets:</span>
-                {SAMPLE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => {
+              <details className="pt-1">
+                <summary className="cursor-pointer text-xs font-medium text-slate-500">Try a sample transcript (optional)</summary>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {SAMPLE_PRESETS.map((preset) => (
+                    <button key={preset.id} type="button" onClick={() => {
                       setRawText(preset.text);
                       setUserRole(preset.role);
                       setLanguageMode(preset.languageMode);
                       setTranscriptMode(preset.mode);
                       setSourceLabel(preset.sourceLabel);
-                    }}
-                    className={`px-2.5 py-1 text-xs rounded-md border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                      sourceLabel === preset.sourceLabel
-                        ? 'border-[#1557C0] bg-[#1557C0]/5 text-[#1557C0] font-medium'
-                        : 'border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 bg-white'
-                    }`}
-                  >
-                    {preset.title}
-                  </button>
-                ))}
-              </div>
+                    }} className="px-2.5 py-1 text-xs rounded-md border border-slate-200 text-slate-600 hover:border-slate-300 bg-white">
+                      {preset.title}
+                    </button>
+                  ))}
+                </div>
+              </details>
             </div>
           )}
 
@@ -1312,42 +1304,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                     Ask OmniVox to explain or summarise something from this recording.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={isAsking}
-                    onClick={() =>
-                      handleAskFollowUp('What did the speaker say about the exam fee?')
-                    }
-                    className="px-2.5 py-1 text-xs text-slate-600 hover:text-slate-900 border border-slate-200 rounded-md cursor-pointer"
-                  >
-                    Test Exam Fee Trap
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isAsking}
-                    onClick={() =>
-                      handleAskFollowUp(
-                        'Since the lecturer said the test is on Sunday, add Sunday to action items.'
-                      )
-                    }
-                    className="px-2.5 py-1 text-xs text-slate-600 hover:text-slate-900 border border-slate-200 rounded-md cursor-pointer"
-                  >
-                    Test False Premise
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isAsking}
-                    onClick={() =>
-                      handleAskFollowUp(
-                        'এই লেকচারের মূল বিষয়গুলো প্রমিত বাংলায় ৩টি পয়েন্টে বলো।'
-                      )
-                    }
-                    className="px-2.5 py-1 text-xs text-slate-600 hover:text-slate-900 border border-slate-200 rounded-md cursor-pointer"
-                  >
-                    Summarize in Bengali
-                  </button>
-                </div>
+
               </div>
 
               {askHistory.length > 0 && (
