@@ -25,11 +25,11 @@ import { SAMPLE_PRESETS } from '../data/dossierData.ts';
 import { AI_PROVIDERS, type AIProvider } from '../types/aiProviders.ts';
 import { getProviderKey } from '../utils/secureKeyVault.ts';
 type ModelTask = 'text' | 'audio';
-async function selectAvailableModel(provider: AIProvider, task: ModelTask, apiKey: string): Promise<string> {
+async function selectAvailableModel(provider: AIProvider, task: ModelTask, apiKey: string, languageMode?: LanguageMode): Promise<string> {
   const response = await fetch('/api/omnivox/select-model', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ provider, task, apiKey }),
+    body: JSON.stringify({ provider, task, apiKey, languageMode }),
     cache: 'no-store',
   });
   const data = await response.json() as { ok?: boolean; model?: string; error?: string };
@@ -181,20 +181,20 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
     setSelectedFile(file);
     setSourceLabel(file.name);
 
-    // Probe audio duration locally before uploading
+    // Probe audio/video duration locally before uploading.
     const probeUrl = URL.createObjectURL(file);
-    const audioEl = new Audio();
-    audioEl.preload = 'metadata';
-    audioEl.onloadedmetadata = () => {
-      const dur = Number.isFinite(audioEl.duration) ? Math.round(audioEl.duration) : 0;
+    const mediaEl = document.createElement(file.type.startsWith('video/') ? 'video' : 'audio');
+    mediaEl.preload = 'metadata';
+    mediaEl.onloadedmetadata = () => {
+      const dur = Number.isFinite(mediaEl.duration) ? Math.round(mediaEl.duration) : 0;
       setAudioDuration(dur);
       URL.revokeObjectURL(probeUrl);
     };
-    audioEl.onerror = () => {
+    mediaEl.onerror = () => {
       setAudioDuration(0);
       URL.revokeObjectURL(probeUrl);
     };
-    audioEl.src = probeUrl;
+    mediaEl.src = probeUrl;
   };
 
   const startRecording = async () => {
@@ -340,7 +340,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
         if (!audioPayload) {
           setErrorMessage(
             inputTab === 'audio'
-              ? 'Please select an audio file (.m4a, .mp3, .wav, .webm) first.'
+              ? 'Please select an audio file or MP4 video containing an audio track.'
               : 'Please record a voice clip before processing.'
           );
           setIsProcessing(false);
@@ -351,7 +351,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
         if (!textProvider) throw new Error('Choose a text provider for structuring the transcript.');
         const audioKey = await obtainProviderKey(audioProvider);
         const textKey = await obtainProviderKey(textProvider);
-        const chosenAudioModel = await selectAvailableModel(audioProvider, 'audio', audioKey);
+        const chosenAudioModel = await selectAvailableModel(audioProvider, 'audio', audioKey, languageMode);
         setAudioModel(chosenAudioModel);
         localStorage.setItem('omnivox_audio_model', chosenAudioModel);
         const chosenTextModel = await selectAvailableModel(textProvider, 'text', textKey);
@@ -645,7 +645,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg"
+                  accept="audio/*,video/mp4,.mp4,.m4a,.mp3,.wav,.webm,.ogg"
                   className="hidden"
                   onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
                 />
