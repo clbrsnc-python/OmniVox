@@ -26,8 +26,19 @@ function supportsTask(provider: Provider, task: Task, model: any): boolean {
     return !/(embedding|aqa|tts|image|robotics)/i.test(id);
   }
   if (provider === 'groq') {
-    if (task === 'audio') return /^(whisper-large-v3(-turbo)?|distil-whisper-large-v3-en)$/.test(lower);
-    return !/(whisper|guard|embed|speech|tts)/i.test(lower);
+    // Groq's model catalogue also contains speech-generation and other
+    // non-chat models (for example Orpheus). A model being listed does not
+    // mean it can serve OmniVox's text-structuring chat-completions task.
+    if (task === 'audio') {
+      return /^(whisper-large-v3(-turbo)?|distil-whisper-large-v3-en)$/.test(lower);
+    }
+    const chatModel =
+      /^(llama-|mixtral-|gemma2-|deepseek-)/i.test(lower) ||
+      lower.startsWith('meta-llama/') ||
+      lower.startsWith('qwen/') ||
+      (lower.startsWith('moonshotai/') && lower.includes('instruct'));
+    const nonChatModel = /(whisper|guard|embed|speech|tts|audio|transcribe|orpheus|canopylabs|playai|parler|voice|asr)/i.test(lower);
+    return chatModel && !nonChatModel;
   }
   if (provider === 'openai') {
     if (task === 'audio') return /^(whisper-1|gpt-4o(-mini)?-transcribe)$/.test(lower);
