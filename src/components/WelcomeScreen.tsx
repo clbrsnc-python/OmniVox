@@ -45,9 +45,9 @@ export default function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
           </div>
 
           <div className="mt-4 flex shrink-0 flex-col items-center sm:mt-5">
-            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-100/75 sm:text-xs">Your workspace is ready when you are</p>
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-100/75 sm:text-xs">Connect Gemini or Groq once. OmniVox handles model selection.</p>
             <button type="button" onClick={onConnect} className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-cyan-300 px-6 py-3 text-xs font-extrabold text-[#062430] shadow-[0_12px_40px_rgba(34,211,238,0.22)] transition hover:-translate-y-0.5 hover:bg-cyan-200 focus:outline-none focus:ring-4 focus:ring-cyan-100/30 sm:min-h-12 sm:px-8 sm:text-sm">
-              Connect your Agent to Proceed <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1 sm:h-5 sm:w-5" />
+              Connect an API key to begin <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1 sm:h-5 sm:w-5" />
             </button>
             <p className="mt-2 flex items-center gap-1.5 text-[10px] text-slate-400 sm:text-xs"><ShieldCheck className="h-3.5 w-3.5 text-cyan-300" /> Use your own provider API key. No owner-funded default key.</p>
           </div>
