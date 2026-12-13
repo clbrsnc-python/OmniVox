@@ -121,29 +121,41 @@ export function exportResultAsWordDoc(
 ): void {
   const includeTimestamp = display === 'timestamped';
   const renderTranscriptTable = (segments: OmniVoxResult['originalSegments']) => {
-    const headers = `${includeTimestamp ? '<th>Timestamp</th>' : ''}<th>Speaker</th><th>Transcript</th>`;
+    const headers = \`\${includeTimestamp ? '<th>Timestamp</th>' : ''}<th>Speaker</th><th>Transcript</th>\`;
+    const timestampPattern = /\[\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*\]\s*/g;
+
+    // Plain mode is a reading view: combine consecutive ASR chunks from the same speaker.
+    const displaySegments = includeTimestamp ? segments : segments.reduce<Array<{ speaker: string; text: string }>>((groups, segment) => {
+      const speaker = segment.speaker?.trim() || 'Speaker not identified';
+      const cleanText = segment.text.replace(timestampPattern, '').replace(/\s+/g, ' ').trim();
+      if (!cleanText) return groups;
+      const previous = groups[groups.length - 1];
+      if (previous && previous.speaker === speaker) previous.text = \`\${previous.text} \${cleanText}\`.trim();
+      else groups.push({ speaker, text: cleanText });
+      return groups;
+    }, []);
+
     let previousSpeaker: string | null = null;
-    const rows = segments.flatMap((segment) => {
+    const rows = displaySegments.flatMap((segment) => {
       const speakerName = segment.speaker?.trim() || 'Speaker not identified';
       const speakerChanged = previousSpeaker !== speakerName;
       previousSpeaker = speakerName;
-      const timestampPattern = /\[\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*\]\s*/g;
-      const matches = [...segment.text.matchAll(timestampPattern)];
+      const matches = includeTimestamp ? [...segment.text.matchAll(timestampPattern)] : [];
       const splitRows = includeTimestamp && matches.length
         ? matches.map((match, index) => {
-            const start = (match.index ?? 0) + match[0].length;
-            const end = index + 1 < matches.length ? (matches[index + 1].index ?? segment.text.length) : segment.text.length;
+            const rowStart = (match.index ?? 0) + match[0].length;
+            const rowEnd = index + 1 < matches.length ? (matches[index + 1].index ?? segment.text.length) : segment.text.length;
             const parts = match[1].split(':');
-            const timestamp = parts.length === 2 ? `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}` : match[1];
-            return { timestamp, text: segment.text.slice(start, end).trim() };
+            const timestamp = parts.length === 2 ? \`\${parts[0].padStart(2, '0')}:\${parts[1].padStart(2, '0')}\` : match[1];
+            return { timestamp, text: segment.text.slice(rowStart, rowEnd).trim() };
           }).filter((row) => row.text.length > 0)
-        : [{ timestamp: segment.timestamp || '', text: includeTimestamp ? segment.text.trim() : segment.text.replace(timestampPattern, '').replace(/\s+/g, ' ').trim() }];
+        : [{ timestamp: includeTimestamp ? segment.timestamp || '' : '', text: segment.text.trim() }];
       return splitRows.map((row, rowIndex) => {
         const speakerCell = speakerChanged && rowIndex === 0 ? escapeHtml(speakerName) : '';
-        return `<tr>${includeTimestamp ? `<td class="timestamp">${escapeHtml(row.timestamp)}</td>` : ''}<td class="speaker">${speakerCell}</td><td class="transcript">${escapeHtml(row.text)}</td></tr>`;
+        return \`<tr>\${includeTimestamp ? \`<td class="timestamp">\${escapeHtml(row.timestamp)}</td>\` : ''}<td class="speaker">\${speakerCell}</td><td class="transcript">\${escapeHtml(row.text)}</td></tr>\`;
       });
     }).join('');
-    return `<table class="transcript-table"><thead><tr>${headers}</tr></thead><tbody>${rows || `<tr><td colspan="${includeTimestamp ? 3 : 2}">No segments.</td></tr>`}</tbody></table>`;
+    return \`<table class="transcript-table"><thead><tr>\${headers}</tr></thead><tbody>\${rows || \`<tr><td colspan="\${includeTimestamp ? 3 : 2}">No segments.</td></tr>\`}</tbody></table>\`;
   };
 
   const summaryList = result.coreSummary.map((b) => `<li>${escapeHtml(b)}</li>`).join('');
