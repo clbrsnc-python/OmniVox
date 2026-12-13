@@ -1,5 +1,5 @@
 
-export type AIProvider = 'gemini' | 'groq' | 'openai' | 'claude';
+export type AIProvider = 'gemini' | 'groq';
 
 export type AIProviderCapability =
   | 'audio-transcription'
@@ -39,26 +39,6 @@ export const AI_PROVIDERS: Record<AIProvider, AIProviderDefinition> = {
     keyHelpUrl: 'https://console.groq.com/keys',
   },
 
-  openai: {
-    id: 'openai',
-    name: 'OpenAI',
-    description: 'Audio transcription and advanced text processing.',
-    capabilities: ['audio-transcription', 'text-processing'],
-    defaultTextModel: 'gpt-4.1-mini',
-    defaultAudioModel: 'whisper-1',
-    website: 'https://openai.com/',
-    keyHelpUrl: 'https://platform.openai.com/api-keys',
-  },
-
-  claude: {
-    id: 'claude',
-    name: 'Anthropic Claude',
-    description: 'Advanced text processing and structured outputs.',
-    capabilities: ['text-processing'],
-    defaultTextModel: 'claude-sonnet-4-5',
-    website: 'https://www.anthropic.com/',
-    keyHelpUrl: 'https://console.anthropic.com/settings/keys',
-  },
 };
 
 export interface OmniVoxAISettings {
