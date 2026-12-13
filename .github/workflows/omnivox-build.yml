@@ -3,9 +3,11 @@ name: OmniVox build check
 on:
   push:
     branches:
+      - main
       - byok-compact-onboarding
   pull_request:
     branches:
+      - main
       - byok-compact-onboarding
   workflow_dispatch:
 
