@@ -46,6 +46,11 @@ export default function App() {
     }
   }, [activeResult]);
 
+  // Every screen transition starts at the top, especially after provider setup.
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [entryStage]);
+
   const [studioPrefill, setStudioPrefill] = useState<{
     text: string;
     role: UserRole;
@@ -126,11 +131,6 @@ export default function App() {
       <div className="min-h-screen bg-gradient-to-br from-[#061D2A] via-[#0B3445] to-[#123F56] px-4 py-8 sm:px-8">
         <div className="mx-auto max-w-5xl">
           <button type="button" onClick={() => { localStorage.setItem('omnivox_onboarding_complete', 'yes'); sessionStorage.removeItem(ONBOARDING_STARTED_KEY); setEntryStage('studio'); }} className="mb-6 text-sm font-semibold text-cyan-200 hover:text-white">← Back to Studio</button>
-          <div className="mb-6 rounded-2xl border border-white/10 bg-white/5 p-6 text-white">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-200">Provider settings</p>
-            <h1 className="mt-2 text-3xl font-extrabold">Connect a provider</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Choose a provider, follow the short guide, and save your own key. You can return to your Studio at any time.</p>
-          </div>
           <AIProviderSettings onContinue={() => { localStorage.setItem('omnivox_onboarding_complete', 'yes'); sessionStorage.removeItem(ONBOARDING_STARTED_KEY); setEntryStage('studio'); }} />
         </div>
       </div>
