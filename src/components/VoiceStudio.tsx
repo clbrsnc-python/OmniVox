@@ -162,6 +162,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
   // Audio upload state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadedFileDownloaded, setUploadedFileDownloaded] = useState<boolean>(false);
   const [audioDuration, setAudioDuration] = useState<number>(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -230,12 +231,19 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
   const handleFileChange = (file: File | null) => {
     setErrorMessage(null);
-    if (!file) {
-      setSelectedFile(null);
-      setAudioDuration(0);
-      return;
+    if (!file) return;
+    if (selectedFile && !uploadedFileDownloaded) {
+      const confirmed = window.confirm(
+        'Your current uploaded original file has not been downloaded. Replacing it will remove it from this session. Download it first or continue and replace it?'
+      );
+      if (!confirmed) {
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
     }
     setSelectedFile(file);
+    setUploadedFileDownloaded(false);
+    setAudioDuration(0);
     setSourceLabel(file.name);
 
     // Probe audio/video duration locally before uploading.
@@ -370,6 +378,22 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    setUploadedFileDownloaded(true);
+  };
+
+  const discardUploadedAudio = () => {
+    if (!selectedFile) return;
+    const confirmed = window.confirm(
+      uploadedFileDownloaded
+        ? 'Remove this uploaded file from the current OmniVox session?'
+        : 'This original uploaded file has not been downloaded. Remove it from this session anyway?'
+    );
+    if (!confirmed) return;
+    setSelectedFile(null);
+    setUploadedFileDownloaded(false);
+    setAudioDuration(0);
+    setSourceLabel('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const stopRecording = () => {
@@ -711,7 +735,10 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                   type="file"
                   accept="audio/*,video/mp4,.mp4,.m4a,.mp3,.wav,.webm,.ogg"
                   className="hidden"
-                  onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
+                  onChange={(e) => {
+                    handleFileChange(e.target.files?.[0] ?? null);
+                    e.currentTarget.value = '';
+                  }}
                 />
                 <FileAudio className="w-7 h-7 text-[#1557C0] mx-auto mb-2" />
                 {selectedFile ? (
@@ -721,13 +748,27 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                       {formatFileSize(selectedFile.size)}
                       {audioDuration > 0 ? ` · Duration ${formatSeconds(audioDuration)}` : ''}
                     </p>
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); downloadUploadedAudio(); }}
-                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[#BBD6E0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1557C0] hover:bg-[#EFF8FB]"
-                    >
-                      <Download className="h-3.5 w-3.5" /> Download original file
-                    </button>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); downloadUploadedAudio(); }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#BBD6E0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1557C0] hover:bg-[#EFF8FB]"
+                      >
+                        <Download className="h-3.5 w-3.5" /> Download original file
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); discardUploadedAudio(); }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                      >
+                        Remove upload
+                      </button>
+                      {uploadedFileDownloaded && (
+                        <span className="text-xs font-semibold text-emerald-700">Download initiated</span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      Original upload remains available in this session if processing fails. Download it before replacing or removing it.
                   </div>
                 ) : (
                   <div className="space-y-1">
