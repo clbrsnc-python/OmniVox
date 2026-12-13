@@ -149,9 +149,9 @@ export default function App() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-5 sm:px-6 lg:px-8">
         <section className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-3 no-print">
           {[
-            { title: 'Voice Studio', description: 'Capture live voice or upload recordings. Transcribe, translate and process.', target: 'omnivox-voice-studio', surface: 'border-cyan-400 bg-gradient-to-br from-[#087F9C] via-[#086A91] to-[#064B70]', heading: 'text-white', pill: 'bg-[#FDE047] text-[#123047]' },
-            { title: 'Edit Sync', description: 'Refine transcript segments and synchronise your edits.', target: 'omnivox-edit-sync', surface: 'border-violet-400 bg-gradient-to-br from-[#7041B8] via-[#6236A0] to-[#442477]', heading: 'text-white', pill: 'bg-[#E9D5FF] text-[#38205E]' },
-            { title: 'Ask OmniVox', description: 'Ask grounded questions about a completed transcript.', target: 'omnivox-ask', surface: 'border-amber-400 bg-gradient-to-br from-[#D97706] via-[#C45A12] to-[#963A17]', heading: 'text-white', pill: 'bg-[#FEF08A] text-[#54220A]' },
+            { title: 'Voice Studio', description: 'Capture live voice or upload recordings. Transcribe, translate and process.', target: 'omnivox-voice-studio', surface: 'border-[#62E8E2] bg-gradient-to-br from-[#20D6D0] via-[#0B9FB8] to-[#08658F]', heading: 'text-white', pill: 'bg-[#B9FFF8] text-[#06445B]' },
+            { title: 'Edit Sync', description: 'Refine transcript segments and synchronise your edits.', target: 'omnivox-edit-sync', surface: 'border-[#8BC9F1] bg-gradient-to-br from-[#168EBB] via-[#1678B5] to-[#75BCEB]', heading: 'text-white', pill: 'bg-[#D7F0FF] text-[#073D63]' },
+            { title: 'Ask OmniVox', description: 'Ask grounded questions about a completed transcript.', target: 'omnivox-ask', surface: 'border-[#C77BFF] bg-gradient-to-br from-[#8A18C5] via-[#6500A5] to-[#35003F]', heading: 'text-white', pill: 'bg-[#F0D5FF] text-[#45105E]' },
           ].map((card) => (
             <button key={card.target} type="button" onClick={() => (document.getElementById(card.target) ?? document.getElementById('omnivox-voice-studio'))?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className={`rounded-2xl border-2 ${card.surface} p-4 text-left shadow-lg shadow-slate-900/10 transition hover:-translate-y-1 hover:shadow-xl sm:p-5`}>
               <span className={`text-base font-extrabold ${card.heading}`}>{card.title}</span>
