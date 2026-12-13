@@ -14,12 +14,12 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       languageMode?: LanguageMode;
       userRole?: UserRole;
       sourceLabel?: string;
-      provider?: 'gemini' | 'groq' | 'openai' | 'claude';
+      provider?: 'gemini' | 'groq';
       model?: string;
     };
 
     const apiKey = context.request.headers.get('X-OmniVox-Provider-Key') || '';
-    if (!apiKey || !body.provider || !body.model) return jsonResponse({ error: 'Unlock your API key vault and select a connected text provider and model.' }, 401);
+    if (!apiKey || !body.provider || !body.model) return jsonResponse({ error: 'Connect Gemini or Groq to continue.' }, 401);
     const ai = createOmniVoxAiClient(apiKey, body.provider, body.model);
 
     if (!body.text || !body.text.trim()) {
