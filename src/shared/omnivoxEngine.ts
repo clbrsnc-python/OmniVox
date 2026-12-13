@@ -434,7 +434,7 @@ export async function transcribeAudioWithSafeguards(
 
   if (!rawAsrTranscript) {
     const base64Audio = uint8ArrayToBase64(params.audioBytes);
-    const transcribePrompt = `Transcribe this academic/professional audio recording accurately.
+    const transcribePrompt = `Transcribe the speech in this academic/professional audio recording or uploaded video accurately.
 STRICT SCRIPT RULES:
 1. Support only English, Bengali and Hindi speech.
 2. Write Bengali strictly in Standard Bengali Unicode script (প্রমিত বাংলা লিপি, U+0980–U+09FF), with accurate conjuncts (যুক্তাক্ষর); never romanize Bengali or write it in Devanagari.
