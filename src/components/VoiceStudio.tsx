@@ -724,12 +724,31 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 </p>
               )}
 
-              {recordedUrl && !isRecording && (
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200">
-                  <audio controls src={recordedUrl} className="h-9 max-w-md w-full" />
-                  <span className="text-xs text-slate-500">
-                    Transient browser clip ready — discarded after transcription.
-                  </span>
+              {recordedUrl && recordedBlob && !isRecording && (
+                <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3 sm:p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-emerald-900">
+                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                      Recording ready — keep a copy of your audio
+                    </div>
+                    <span className="text-xs tabular-nums text-emerald-800">
+                      {formatSeconds(recordSeconds)} · {(recordedBlob.size / (1024 * 1024)).toFixed(2)} MB
+                    </span>
+                  </div>
+                  <audio controls src={recordedUrl} className="h-10 w-full" aria-label="Preview your recorded audio" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={recordedUrl}
+                      download={`OmniVox_Recording_${new Date().toISOString().replace(/[:.]/g, '-').replace(/Z$/, 'Z') }.${recordedBlob.type.includes('mp4') ? 'mp4' : recordedBlob.type.includes('ogg') ? 'ogg' : recordedBlob.type.includes('wav') ? 'wav' : recordedBlob.type.includes('mpeg') ? 'mp3' : 'webm'}`}
+                      className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#087F8C] px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[#075A73] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#075A73]"
+                    >
+                      <Download className="h-4 w-4" aria-hidden="true" />
+                      Download Recording
+                    </a>
+                    <span className="text-xs text-emerald-900">
+                      Your original recording stays available here if transcription fails.
+                    </span>
+                  </div>
                 </div>
               )}
             </div>
