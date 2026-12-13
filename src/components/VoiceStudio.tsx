@@ -1179,13 +1179,13 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                     <th className="border border-slate-400 p-2 text-left">Speaker</th>
                     <th className="border border-slate-400 p-2 text-left">Transcript</th>
                   </tr></thead>
-                  <tbody>{result.originalSegments.map((seg) => (
-                    <tr key={`print-original-${seg.id}`}>
-                      {transcriptDisplay === 'timestamped' && <td className="border border-slate-300 p-2 align-top whitespace-nowrap">{seg.timestamp}</td>}
+                  <tbody>{result.originalSegments.flatMap((seg) => (transcriptDisplay === 'timestamped' ? splitTranscriptRows(seg.text, seg.timestamp) : [{ timestamp: '', text: removeEmbeddedTimestamps(seg.text) }]).map((row, rowIndex) => (
+                    <tr key={`print-original-${seg.id}-${rowIndex}`}>
+                      {transcriptDisplay === 'timestamped' && <td className="border border-slate-300 p-2 align-top whitespace-nowrap">{row.timestamp}</td>}
                       <td className="border border-slate-300 p-2 align-top">{seg.speaker || 'Speaker not identified'}</td>
-                      <td className="border border-slate-300 p-2 align-top font-bengali whitespace-pre-wrap">{transcriptDisplay === 'plain' ? removeEmbeddedTimestamps(seg.text) : seg.text}</td>
+                      <td className="border border-slate-300 p-2 align-top font-bengali whitespace-pre-wrap">{row.text}</td>
                     </tr>
-                  ))}</tbody>
+                  )))}</tbody>
                 </table>
                 {result.englishSegments.length > 0 && <>
                   <h2 className="text-base font-bold mb-2">2. English Translation</h2>
@@ -1195,13 +1195,13 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                       <th className="border border-slate-400 p-2 text-left">Speaker</th>
                       <th className="border border-slate-400 p-2 text-left">Translation</th>
                     </tr></thead>
-                    <tbody>{result.englishSegments.map((seg) => (
-                      <tr key={`print-english-${seg.id}`}>
-                        {transcriptDisplay === 'timestamped' && <td className="border border-slate-300 p-2 align-top whitespace-nowrap">{seg.timestamp}</td>}
+                    <tbody>{result.englishSegments.flatMap((seg) => (transcriptDisplay === 'timestamped' ? splitTranscriptRows(seg.text, seg.timestamp) : [{ timestamp: '', text: removeEmbeddedTimestamps(seg.text) }]).map((row, rowIndex) => (
+                      <tr key={`print-english-${seg.id}-${rowIndex}`}>
+                        {transcriptDisplay === 'timestamped' && <td className="border border-slate-300 p-2 align-top whitespace-nowrap">{row.timestamp}</td>}
                         <td className="border border-slate-300 p-2 align-top">{seg.speaker || 'Speaker not identified'}</td>
-                        <td className="border border-slate-300 p-2 align-top whitespace-pre-wrap">{transcriptDisplay === 'plain' ? removeEmbeddedTimestamps(seg.text) : seg.text}</td>
+                        <td className="border border-slate-300 p-2 align-top whitespace-pre-wrap">{row.text}</td>
                       </tr>
-                    ))}</tbody>
+                    )))}</tbody>
                   </table>
                 </>}
               </div>
