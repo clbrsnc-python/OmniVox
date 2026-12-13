@@ -40,6 +40,8 @@
   }
 }
 
+ .print-only { display: none; }
+
 @media print {
   body {
     background: #FFFFFF !important;
@@ -53,6 +55,14 @@
   .print-only {
     display: block !important;
   }
+
+  .no-print {
+    display: none !important;
+  }
+
+  table { page-break-inside: auto; }
+  tr { page-break-inside: avoid; page-break-after: auto; }
+  thead { display: table-header-group; }
 
   .print-break-avoid {
     break-inside: avoid;
