@@ -103,8 +103,8 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   };
 
   // Text input state
-  const [rawText, setRawText] = useState<string>(SAMPLE_PRESETS[0].text);
-  const [sourceLabel, setSourceLabel] = useState<string>(SAMPLE_PRESETS[0].sourceLabel);
+  const [rawText, setRawText] = useState<string>('');
+  const [sourceLabel, setSourceLabel] = useState<string>('');
 
   // Audio upload state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
