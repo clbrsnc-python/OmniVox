@@ -448,7 +448,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-OmniVox-Provider-Key': key },
         body: JSON.stringify({
-          provider: textProvider,
+          provider,
           model: chosenModel,
           originalSegments: nextOriginal,
           englishSegments: result.englishSegments,
