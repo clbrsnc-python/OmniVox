@@ -1137,7 +1137,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                           } ${transcriptDisplay === 'timestamped' ? 'grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 items-start' : ''}`}
                         >
                           {isEditing ? (
-                            <div className="space-y-2.5">
+                            <div className="space-y-2.5 col-span-2">
                               <div className="flex items-center gap-2">
                                 <input
                                   type="text"
@@ -1185,19 +1185,19 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                               </div>
                             </div>
                           ) : (
-                            <div className="space-y-1">
-                              {transcriptDisplay === 'timestamped' ? (
-                                <span className="font-mono text-xs font-medium text-[#1557C0] tabular-nums pt-0.5">[{seg.timestamp}]</span>
-                              ) : null}
-                              <div className="min-w-0 space-y-1">
+                            <>
+                              {transcriptDisplay === 'timestamped' && (
+                                <span className="font-mono text-xs font-medium text-[#1557C0] tabular-nums pt-1">{seg.timestamp}</span>
+                              )}
+                              <div className={transcriptDisplay === 'timestamped' ? 'min-w-0 space-y-1' : 'col-span-2 min-w-0 space-y-1'}>
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-xs font-semibold text-slate-800">{seg.speaker}</span>
                                   <button
-                                  type="button"
-                                  onClick={() => beginEditSegment(idx)}
-                                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 flex items-center gap-1 text-xs text-slate-500 hover:text-[#1557C0] transition-opacity cursor-pointer no-print"
-                                >
-                                  <Edit3 className="w-3 h-3" />
+                                    type="button"
+                                    onClick={() => beginEditSegment(idx)}
+                                    className="opacity-0 group-hover:opacity-100 focus:opacity-100 flex items-center gap-1 text-xs text-slate-500 hover:text-[#1557C0] transition-opacity cursor-pointer no-print"
+                                  >
+                                    <Edit3 className="w-3 h-3" />
                                     Edit
                                   </button>
                                 </div>
@@ -1205,7 +1205,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                                   {renderTranscriptTextWithInaudibleHighlight(seg.text)}
                                 </p>
                               </div>
-                            </div>
+                            </>
                           )}
                         </div>
                       );
