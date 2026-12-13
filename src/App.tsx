@@ -151,7 +151,7 @@ export default function App() {
           {[
             { title: 'Voice Studio', description: 'Capture live voice or upload recordings. Transcribe, translate and process.', target: 'omnivox-voice-studio', surface: 'border-[#62E8E2] bg-gradient-to-br from-[#20D6D0] via-[#0B9FB8] to-[#08658F]', heading: 'text-white', pill: 'bg-[#B9FFF8] text-[#06445B]' },
             { title: 'Edit Sync', description: 'Refine transcript segments and synchronise your edits.', target: 'omnivox-edit-sync', surface: 'border-[#8BC9F1] bg-gradient-to-br from-[#168EBB] via-[#1678B5] to-[#75BCEB]', heading: 'text-white', pill: 'bg-[#D7F0FF] text-[#073D63]' },
-            { title: 'Ask OmniVox', description: 'Ask grounded questions about a completed transcript.', target: 'omnivox-ask', surface: 'border-[#C77BFF] bg-gradient-to-br from-[#8A18C5] via-[#6500A5] to-[#35003F]', heading: 'text-white', pill: 'bg-[#F0D5FF] text-[#45105E]' },
+            { title: 'Ask OmniVox', description: 'Ask grounded questions about a completed transcript.', target: 'omnivox-ask', surface: 'border-[#C9A7E8] bg-gradient-to-br from-[#9B78C5] via-[#8062AD] to-[#604A8C]', heading: 'text-white', pill: 'bg-[#EDE2F8] text-[#493666]' },
           ].map((card) => (
             <button key={card.target} type="button" onClick={() => (document.getElementById(card.target) ?? document.getElementById('omnivox-voice-studio'))?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className={`rounded-2xl border-2 ${card.surface} p-4 text-left shadow-lg shadow-slate-900/10 transition hover:-translate-y-1 hover:shadow-xl sm:p-5`}>
               <span className={`text-base font-extrabold ${card.heading}`}>{card.title}</span>
