@@ -138,7 +138,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col bg-gradient-to-br from-[#062B3D] via-[#0A465A] to-[#102F55] text-white">
+    <div className="min-h-screen w-full max-w-full flex flex-col bg-gradient-to-br from-[#062B3D] via-[#0A465A] to-[#102F55] text-white">
 
       <header className="w-full min-h-20 bg-gradient-to-r from-[#073B52] via-[#075A73] to-[#087F8C] border-b border-cyan-700 text-white px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3 no-print">
         <OmniVoxLogo variant="banner" />
