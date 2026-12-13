@@ -130,6 +130,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copiedMd, setCopiedMd] = useState<boolean>(false);
   const [loggedFeedback, setLoggedFeedback] = useState<boolean>(false);
+  const [transcriptDisplay, setTranscriptDisplay] = useState<'timestamped' | 'plain'>('timestamped');
 
   // Inline Edit Synchronization state
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -1103,16 +1104,27 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
                 {/* Column 1: Original Transcript (Editable with Sync) */}
                 <div className="p-5 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      1. Original Transcript · Unaltered speech recognition
-                    </h3>
-                    <span className="text-xs text-slate-500 no-print">
-                      ASR source text · AI translation and notes are separate
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        1. Original Transcript · Unaltered speech recognition
+                      </h3>
+                      <span className="text-xs text-slate-500 no-print">
+                        ASR source text · AI translation and notes are separate
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 no-print" role="group" aria-label="Transcript display format">
+                      <button type="button" onClick={() => setTranscriptDisplay('timestamped')} aria-pressed={transcriptDisplay === 'timestamped'} className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${transcriptDisplay === 'timestamped' ? 'bg-white text-[#1557C0] shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>With timestamps</button>
+                      <button type="button" onClick={() => setTranscriptDisplay('plain')} aria-pressed={transcriptDisplay === 'plain'} className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${transcriptDisplay === 'plain' ? 'bg-white text-[#1557C0] shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>Without timestamps</button>
+                    </div>
                   </div>
 
-                  <div className="space-y-3">
+                  {transcriptDisplay === 'timestamped' && (
+                    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 border-b border-slate-200 px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <span>Timestamp</span><span>Transcript</span>
+                    </div>
+                  )}
+                  <div className="space-y-1">
                     {result.originalSegments.map((seg, idx) => {
                       const isEditing = editingIndex === idx;
                       return (
@@ -1122,7 +1134,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                             isEditing
                               ? 'bg-slate-50 border border-[#1557C0]'
                               : 'hover:bg-slate-50 border border-transparent hover:border-slate-200'
-                          }`}
+                          } ${transcriptDisplay === 'timestamped' ? 'grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 items-start' : ''}`}
                         >
                           {isEditing ? (
                             <div className="space-y-2.5">
@@ -1174,27 +1186,25 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                             </div>
                           ) : (
                             <div className="space-y-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2 text-xs">
-                                  <span className="font-mono font-medium text-[#1557C0] tabular-nums">
-                                    [{seg.timestamp}]
-                                  </span>
-                                  <span className="font-semibold text-slate-800">
-                                    {seg.speaker}
-                                  </span>
-                                </div>
-                                <button
+                              {transcriptDisplay === 'timestamped' ? (
+                                <span className="font-mono text-xs font-medium text-[#1557C0] tabular-nums pt-0.5">[{seg.timestamp}]</span>
+                              ) : null}
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-semibold text-slate-800">{seg.speaker}</span>
+                                  <button
                                   type="button"
                                   onClick={() => beginEditSegment(idx)}
                                   className="opacity-0 group-hover:opacity-100 focus:opacity-100 flex items-center gap-1 text-xs text-slate-500 hover:text-[#1557C0] transition-opacity cursor-pointer no-print"
                                 >
                                   <Edit3 className="w-3 h-3" />
-                                  Edit
-                                </button>
+                                    Edit
+                                  </button>
+                                </div>
+                                <p className="text-[15px] text-slate-900 font-bengali leading-relaxed">
+                                  {renderTranscriptTextWithInaudibleHighlight(seg.text)}
+                                </p>
                               </div>
-                              <p className="text-[15px] text-slate-900 font-bengali">
-                                {renderTranscriptTextWithInaudibleHighlight(seg.text)}
-                              </p>
                             </div>
                           )}
                         </div>
