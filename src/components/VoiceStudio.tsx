@@ -769,6 +769,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                     </div>
                     <p className="text-xs text-slate-500">
                       Original upload remains available in this session if processing fails. Download it before replacing or removing it.
+                    </p>
                   </div>
                 ) : (
                   <div className="space-y-1">
