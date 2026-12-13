@@ -1095,7 +1095,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                                   <div key={rowIndex} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-3 py-1.5">
                                     <span className="pt-1 font-mono text-xs font-bold tabular-nums text-[#1557C0]">{row.timestamp}</span>
                                     <div>
-                                      {rowIndex === 0 && <div className="mb-1 flex items-center justify-between"><span className="text-xs font-bold text-slate-700">{seg.speaker}</span><button type="button" onClick={() => beginEditSegment(idx)} className="text-xs font-bold text-[#1557C0] hover:underline"><Edit3 className="mr-1 inline h-3 w-3" />Edit</button></div>}
+                                      {rowIndex === 0 && <div className="mb-1 flex items-center justify-between">{(idx === 0 || result.originalSegments[idx - 1]?.speaker !== seg.speaker) && <span className="text-xs font-bold text-slate-700">{seg.speaker}</span>}<button type="button" onClick={() => beginEditSegment(idx)} className="text-xs font-bold text-[#1557C0] hover:underline"><Edit3 className="mr-1 inline h-3 w-3" />Edit</button></div>}
                                       <p className="text-[15px] leading-relaxed text-slate-950 font-bengali">{renderTranscriptTextWithInaudibleHighlight(row.text)}</p>
                                     </div>
                                   </div>
@@ -1111,7 +1111,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                       {result.originalSegments.map((seg, idx) => (
                         <div key={seg.id} className="rounded-xl border border-slate-200 bg-white p-4">
                           <div className="mb-2 flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-slate-700">{seg.speaker}</span>
+                            {(idx === 0 || result.originalSegments[idx - 1]?.speaker !== seg.speaker) && <span className="text-xs font-bold text-slate-700">{seg.speaker}</span>}
                             <button type="button" onClick={() => beginEditSegment(idx)} className="text-xs font-bold text-[#1557C0] hover:underline"><Edit3 className="mr-1 inline h-3 w-3" />Edit</button>
                           </div>
                           {editingIndex === idx ? (
@@ -1179,10 +1179,10 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                     <th className="border border-slate-400 p-2 text-left">Speaker</th>
                     <th className="border border-slate-400 p-2 text-left">Transcript</th>
                   </tr></thead>
-                  <tbody>{result.originalSegments.flatMap((seg) => (transcriptDisplay === 'timestamped' ? splitTranscriptRows(seg.text, seg.timestamp) : [{ timestamp: '', text: removeEmbeddedTimestamps(seg.text) }]).map((row, rowIndex) => (
+                  <tbody>{result.originalSegments.flatMap((seg, segIndex) => (transcriptDisplay === 'timestamped' ? splitTranscriptRows(seg.text, seg.timestamp) : [{ timestamp: '', text: removeEmbeddedTimestamps(seg.text) }]).map((row, rowIndex) => (
                     <tr key={`print-original-${seg.id}-${rowIndex}`}>
                       {transcriptDisplay === 'timestamped' && <td className="border border-slate-300 p-2 align-top whitespace-nowrap">{row.timestamp}</td>}
-                      <td className="border border-slate-300 p-2 align-top">{seg.speaker || 'Speaker not identified'}</td>
+                      <td className="border border-slate-300 p-2 align-top">{rowIndex === 0 && (segIndex === 0 || result.originalSegments[segIndex - 1]?.speaker !== seg.speaker) ? (seg.speaker || 'Speaker not identified') : ''}</td>
                       <td className="border border-slate-300 p-2 align-top font-bengali whitespace-pre-wrap">{row.text}</td>
                     </tr>
                   )))}</tbody>
@@ -1195,10 +1195,10 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                       <th className="border border-slate-400 p-2 text-left">Speaker</th>
                       <th className="border border-slate-400 p-2 text-left">Translation</th>
                     </tr></thead>
-                    <tbody>{result.englishSegments.flatMap((seg) => (transcriptDisplay === 'timestamped' ? splitTranscriptRows(seg.text, seg.timestamp) : [{ timestamp: '', text: removeEmbeddedTimestamps(seg.text) }]).map((row, rowIndex) => (
+                    <tbody>{result.englishSegments.flatMap((seg, segIndex) => (transcriptDisplay === 'timestamped' ? splitTranscriptRows(seg.text, seg.timestamp) : [{ timestamp: '', text: removeEmbeddedTimestamps(seg.text) }]).map((row, rowIndex) => (
                       <tr key={`print-english-${seg.id}-${rowIndex}`}>
                         {transcriptDisplay === 'timestamped' && <td className="border border-slate-300 p-2 align-top whitespace-nowrap">{row.timestamp}</td>}
-                        <td className="border border-slate-300 p-2 align-top">{seg.speaker || 'Speaker not identified'}</td>
+                        <td className="border border-slate-300 p-2 align-top">{rowIndex === 0 && (segIndex === 0 || result.englishSegments[segIndex - 1]?.speaker !== seg.speaker) ? (seg.speaker || 'Speaker not identified') : ''}</td>
                         <td className="border border-slate-300 p-2 align-top whitespace-pre-wrap">{row.text}</td>
                       </tr>
                     )))}</tbody>
