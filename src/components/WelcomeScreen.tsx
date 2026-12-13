@@ -13,12 +13,12 @@ const highlights = [
 
 export default function WelcomeScreen({ onConnect }: WelcomeScreenProps) {
   return (
-    <main className="h-dvh w-full overflow-hidden bg-[#061D2A] text-white">
+    <main className="min-h-dvh w-full overflow-x-hidden bg-[#061D2A] text-white">
       <div className="pointer-events-none absolute inset-0 opacity-60" aria-hidden="true">
         <div className="absolute -top-40 right-[-8rem] h-[34rem] w-[34rem] rounded-full bg-cyan-500/20 blur-3xl" />
         <div className="absolute bottom-20 left-[-10rem] h-[30rem] w-[30rem] rounded-full bg-blue-600/20 blur-3xl" />
       </div>
-      <div className="relative mx-auto flex h-full w-full max-w-7xl flex-col px-4 py-[clamp(0.55rem,1.5vh,1.1rem)] sm:px-8 lg:px-12">
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-7xl flex-col px-4 py-[clamp(0.75rem,2vh,1.5rem)] sm:px-8 lg:px-12">
         <header className="flex shrink-0 items-center justify-center sm:justify-start">
           <OmniVoxLogo variant="compact" />
         </header>
