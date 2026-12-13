@@ -138,11 +138,11 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col bg-gradient-to-b from-[#DFEEF2] via-[#E6F2F5] to-[#EDF5F8] text-[#062430]">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col bg-gradient-to-br from-[#D8F4F5] via-[#EAF5FF] to-[#FFF4D9] text-[#062430]">
 
-      <header className="w-full min-h-20 bg-gradient-to-r from-[#C3E5EE] via-[#D4ECF4] to-[#C9E1F6] border-b border-[#8EC0D2] px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3 no-print">
+      <header className="w-full min-h-20 bg-gradient-to-r from-[#073B52] via-[#075A73] to-[#087F8C] border-b border-cyan-700 text-white px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3 no-print">
         <OmniVoxLogo variant="banner" />
-        <button type="button" onClick={() => setShowVaultPrompt(true)} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#1557C0] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#11469E] sm:px-5 sm:text-sm">
+        <button type="button" onClick={() => setShowVaultPrompt(true)} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#F8D45C] px-3 py-2.5 text-xs font-extrabold text-[#073B52] shadow-md transition hover:bg-[#FFE58A] sm:px-5 sm:text-sm">
           <Settings className="h-4 w-4" /> Provider keys
         </button>
       </header>
@@ -153,10 +153,10 @@ export default function App() {
             { title: 'Edit Sync', description: 'Refine transcript segments and synchronise your edits.', target: 'omnivox-edit-sync' },
             { title: 'Ask OmniVox', description: 'Ask grounded questions about a completed transcript.', target: 'omnivox-ask' },
           ].map((card) => (
-            <button key={card.target} type="button" onClick={() => (document.getElementById(card.target) ?? document.getElementById('omnivox-voice-studio'))?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="rounded-2xl border border-[#BBD6E0] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#1557C0] hover:shadow-md sm:p-5">
-              <span className="text-base font-bold text-[#062430]">{card.title}</span>
-              <span className="mt-2 block text-sm leading-6 text-slate-600">{card.description}</span>
-              <span className="mt-3 inline-block text-xs font-bold text-[#1557C0]">Open section →</span>
+            <button key={card.target} type="button" onClick={() => (document.getElementById(card.target) ?? document.getElementById('omnivox-voice-studio'))?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="rounded-2xl border-2 border-white/80 bg-white p-4 text-left shadow-lg shadow-cyan-950/10 transition hover:-translate-y-1 hover:border-cyan-500 hover:shadow-xl sm:p-5">
+              <span className="text-base font-extrabold text-[#073B52]">{card.title}</span>
+              <span className="mt-2 block text-sm font-medium leading-6 text-slate-700">{card.description}</span>
+              <span className="mt-3 inline-block rounded-full bg-cyan-100 px-3 py-1.5 text-xs font-extrabold text-[#075A73]">Open section →</span>
             </button>
           ))}
         </section>
