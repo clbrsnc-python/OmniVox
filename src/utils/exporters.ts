@@ -122,11 +122,23 @@ export function exportResultAsWordDoc(
   const includeTimestamp = display === 'timestamped';
   const renderTranscriptTable = (segments: OmniVoxResult['originalSegments']) => {
     const headers = `${includeTimestamp ? '<th>Timestamp</th>' : ''}<th>Speaker</th><th>Transcript</th>`;
-    const rows = segments.map((segment) => `<tr>
-      ${includeTimestamp ? `<td class="timestamp">${escapeHtml(segment.timestamp || '')}</td>` : ''}
-      <td class="speaker">${escapeHtml(segment.speaker || 'Speaker not identified')}</td>
-      <td class="transcript">${escapeHtml(segment.text || '')}</td>
-    </tr>`).join('');
+    const rows = segments.flatMap((segment) => {
+      const speaker = escapeHtml(segment.speaker || 'Speaker not identified');
+      if (!includeTimestamp) {
+        return [`<tr><td class="speaker">${speaker}</td><td class="transcript">${escapeHtml(segment.text.replace(/\\[\\s*\\d{1,2}:\\d{2}(?::\\d{2})?\\s*\\]\\s*/g, '').replace(/\\s+/g, ' ').trim())}</td></tr>`];
+      }
+      const matches = [...segment.text.matchAll(/\\[\\s*(\\d{1,2}:\\d{2}(?::\\d{2})?)\\s*\\]\\s*/g)];
+      const splitRows = matches.length
+        ? matches.map((match, index) => {
+            const start = (match.index ?? 0) + match[0].length;
+            const end = index + 1 < matches.length ? (matches[index + 1].index ?? segment.text.length) : segment.text.length;
+            const parts = match[1].split(':');
+            const timestamp = parts.length === 2 ? `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}` : match[1];
+            return { timestamp, text: segment.text.slice(start, end).trim() };
+          }).filter((row) => row.text.length > 0)
+        : [{ timestamp: segment.timestamp || '', text: segment.text.trim() }];
+      return splitRows.map((row) => `<tr><td class="timestamp">${escapeHtml(row.timestamp)}</td><td class="speaker">${speaker}</td><td class="transcript">${escapeHtml(row.text)}</td></tr>`);
+    }).join('');
     return `<table class="transcript-table"><thead><tr>${headers}</tr></thead><tbody>${rows || `<tr><td colspan="${includeTimestamp ? 3 : 2}">No segments.</td></tr>`}</tbody></table>`;
   };
 
