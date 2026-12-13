@@ -377,6 +377,34 @@ async function transcribeWithWhisper(params: {
   return (data.text ?? '').normalize('NFC').trim();
 }
 
+function buildUnalteredAsrSegments(transcript: string): TranscriptSegment[] {
+  const source = transcript.normalize('NFC').trim();
+  const lines = source.split(/\r?\n/).filter((line) => line.trim().length > 0);
+  const timestamped = lines.map((line) => {
+    const match = line.match(/^\[(\d{1,2}:\d{2})\]\s*(.*)$/);
+    return match ? { timestamp: match[1], text: match[2] } : null;
+  });
+
+  // Whisper verbose_json supplies timestamped lines. Preserve each recognised
+  // segment exactly; do not ask a text model to rewrite the speaker's words.
+  if (lines.length > 0 && timestamped.every((segment) => segment !== null)) {
+    return timestamped.map((segment, index) => ({
+      id: `asr-${index + 1}`,
+      timestamp: segment!.timestamp,
+      speaker: 'Speaker not identified',
+      text: segment!.text,
+    }));
+  }
+
+  // Providers without timestamped ASR output are shown as one faithful block.
+  return [{
+    id: 'asr-1',
+    timestamp: '00:00',
+    speaker: 'Speaker not identified',
+    text: source,
+  }];
+}
+
 export async function transcribeAudioWithSafeguards(
   ai: GoogleGenAI,
   params: {
@@ -455,31 +483,47 @@ STRICT SCRIPT RULES:
       model: params.textModel,
     });
 
-    // Audio is evidence of what was spoken. Missing-fact policy is for follow-up
-    // Q&A, not transcription. Always expose the transcript workbench for audio.
+    // The ASR result is the source of truth. The text model may translate and
+    // extract notes, but it must never replace or rewrite the recognised words.
+    const originalSegments = buildUnalteredAsrSegments(rawAsrTranscript);
+    const translationMatchesSource = structured.englishSegments.length === originalSegments.length;
+    const englishSegments = translationMatchesSource
+      ? structured.englishSegments.map((segment, index) => ({
+          ...segment,
+          id: `translation-${index + 1}`,
+          timestamp: originalSegments[index].timestamp,
+          speaker: originalSegments[index].speaker,
+        }))
+      : [];
+    const rawAudit = auditAndNormalizeOutput({
+      originalSegments,
+      englishSegments,
+      requestedLanguage: params.languageMode,
+      autoRepaired: false,
+    });
+
     return {
       ...structured,
       status: 'Completed',
       escalationMessage: undefined,
       rawAsrTranscript,
-      originalSegments: structured.originalSegments.length > 0
-        ? structured.originalSegments
-        : [{
-            id: 'seg-1',
-            timestamp: '00:00',
-            speaker: 'Speaker 1',
-            text: rawAsrTranscript,
-          }],
+      originalSegments,
+      englishSegments,
+      safeguard: {
+        ...rawAudit.safeguard,
+        warnings: [
+          ...rawAudit.safeguard.warnings,
+          ...(!translationMatchesSource && structured.englishSegments.length > 0
+            ? ['English translation was hidden because its segments did not align reliably with the unaltered ASR transcript.']
+            : []),
+        ],
+      },
       asrProvider,
     };
   } catch (structuringError) {
+    const originalSegments = buildUnalteredAsrSegments(rawAsrTranscript);
     const fallbackAudit = auditAndNormalizeOutput({
-      originalSegments: [{
-        id: 'seg-1',
-        timestamp: '00:00',
-        speaker: 'Speaker 1',
-        text: rawAsrTranscript,
-      }],
+      originalSegments,
       englishSegments: [],
       requestedLanguage: params.languageMode,
       autoRepaired: false,
@@ -496,7 +540,7 @@ STRICT SCRIPT RULES:
       detectedLanguages: params.languageMode,
       status: 'Completed',
       rawAsrTranscript,
-      originalSegments: fallbackAudit.originalSegments,
+      originalSegments,
       englishSegments: [],
       coreSummary: [],
       keyConcepts: [],
