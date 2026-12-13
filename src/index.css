@@ -7,6 +7,20 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+/* Keep the Studio brand bar visible while the workspace scrolls. */
+#root > div > header.no-print {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 40;
+  min-height: 5rem;
+  box-shadow: 0 8px 24px rgb(2 20 32 / 22%);
+  backdrop-filter: blur(14px);
+}
+
+#root > div > main {
+  padding-top: 6rem;
+}
+
 @layer base {
   html,
   body {
