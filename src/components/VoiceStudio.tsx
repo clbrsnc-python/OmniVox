@@ -79,6 +79,35 @@ function formatSeconds(sec: number): string {
   return `${m}:${s}`;
 }
 
+function getRecordingExtension(mimeType: string): string {
+  const mime = mimeType.split(';')[0].trim().toLowerCase();
+  const extensions: Record<string, string> = {
+    'audio/webm': 'webm',
+    'audio/ogg': 'ogg',
+    'audio/mp4': 'm4a',
+    'audio/mpeg': 'mp3',
+    'audio/wav': 'wav',
+    'audio/wave': 'wav',
+    'audio/x-wav': 'wav',
+    'audio/aac': 'aac',
+    'audio/3gpp': '3gp',
+  };
+  return extensions[mime] || 'audio';
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function createRecordingFilename(mimeType: string): string {
+  const now = new Date();
+  const date = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  const time = [String(now.getHours()).padStart(2, '0'), String(now.getMinutes()).padStart(2, '0')].join('');
+  return `OmniVox_Recording_${date}_${time}.${getRecordingExtension(mimeType)}`;
+}
+
 function splitTranscriptRows(text: string, fallbackTimestamp: string): Array<{ timestamp: string; text: string }> {
   const matches = [...text.matchAll(/\[\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*\]\s*/g)];
   if (!matches.length) return [{ timestamp: fallbackTimestamp, text: text.trim() }];
@@ -133,6 +162,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
   // Audio upload state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadedFileDownloaded, setUploadedFileDownloaded] = useState<boolean>(false);
   const [audioDuration, setAudioDuration] = useState<number>(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -141,6 +171,8 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   const [recordSeconds, setRecordSeconds] = useState<number>(0);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
+  const [recordingFilename, setRecordingFilename] = useState<string>('');
+  const [recordingDownloaded, setRecordingDownloaded] = useState<boolean>(false);
   const [recordError, setRecordError] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -199,12 +231,19 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
   const handleFileChange = (file: File | null) => {
     setErrorMessage(null);
-    if (!file) {
-      setSelectedFile(null);
-      setAudioDuration(0);
-      return;
+    if (!file) return;
+    if (selectedFile && !uploadedFileDownloaded) {
+      const confirmed = window.confirm(
+        'Your current uploaded original file has not been downloaded. Replacing it will remove it from this session. Download it first or continue and replace it?'
+      );
+      if (!confirmed) {
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
     }
     setSelectedFile(file);
+    setUploadedFileDownloaded(false);
+    setAudioDuration(0);
     setSourceLabel(file.name);
 
     // Probe audio/video duration locally before uploading.
@@ -224,6 +263,15 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   };
 
   const startRecording = async () => {
+    if (recordedBlob && !recordingDownloaded) {
+      const confirmed = window.confirm('Your previous recording has not been downloaded. Starting a new recording will replace it. Download it first or continue and discard it?');
+      if (!confirmed) return;
+    }
+    if (recordedUrl) URL.revokeObjectURL(recordedUrl);
+    setRecordedBlob(null);
+    setRecordedUrl(null);
+    setRecordingFilename('');
+    setRecordingDownloaded(false);
     setRecordError(null);
     setErrorMessage(null);
     try {
@@ -247,9 +295,11 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           type: recorder.mimeType || 'audio/webm',
         });
         setRecordedBlob(blob);
-        if (recordedUrl) URL.revokeObjectURL(recordedUrl);
+        const filename = createRecordingFilename(blob.type || recorder.mimeType || 'application/octet-stream');
+        setRecordingFilename(filename);
+        setRecordingDownloaded(false);
         setRecordedUrl(URL.createObjectURL(blob));
-        setSourceLabel(`Voice_Memo_${new Date().toISOString().slice(11, 16).replace(':', '')}.webm`);
+        setSourceLabel(filename);
         stream.getTracks().forEach((t) => t.stop());
       };
 
@@ -303,6 +353,47 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
         'Microphone permission was denied or unavailable. You can upload an audio file or paste a transcript instead.'
       );
     }
+  };
+
+  const downloadRecordedAudio = () => {
+    if (!recordedBlob) return;
+    const objectUrl = URL.createObjectURL(recordedBlob);
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = recordingFilename || createRecordingFilename(recordedBlob.type);
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    setRecordingDownloaded(true);
+  };
+
+  const downloadUploadedAudio = () => {
+    if (!selectedFile) return;
+    const objectUrl = URL.createObjectURL(selectedFile);
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = selectedFile.name || 'OmniVox_Original_Audio';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    setUploadedFileDownloaded(true);
+  };
+
+  const discardUploadedAudio = () => {
+    if (!selectedFile) return;
+    const confirmed = window.confirm(
+      uploadedFileDownloaded
+        ? 'Remove this uploaded file from the current OmniVox session?'
+        : 'This original uploaded file has not been downloaded. Remove it from this session anyway?'
+    );
+    if (!confirmed) return;
+    setSelectedFile(null);
+    setUploadedFileDownloaded(false);
+    setAudioDuration(0);
+    setSourceLabel('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const stopRecording = () => {
@@ -644,15 +735,40 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                   type="file"
                   accept="audio/*,video/mp4,.mp4,.m4a,.mp3,.wav,.webm,.ogg"
                   className="hidden"
-                  onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
+                  onChange={(e) => {
+                    handleFileChange(e.target.files?.[0] ?? null);
+                    e.currentTarget.value = '';
+                  }}
                 />
                 <FileAudio className="w-7 h-7 text-[#1557C0] mx-auto mb-2" />
                 {selectedFile ? (
                   <div className="space-y-1">
                     <p className="text-sm font-semibold text-slate-900">{selectedFile.name}</p>
                     <p className="text-xs text-slate-500 font-mono tabular-nums">
-                      {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                      {formatFileSize(selectedFile.size)}
                       {audioDuration > 0 ? ` · Duration ${formatSeconds(audioDuration)}` : ''}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); downloadUploadedAudio(); }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#BBD6E0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1557C0] hover:bg-[#EFF8FB]"
+                      >
+                        <Download className="h-3.5 w-3.5" /> Download original file
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); discardUploadedAudio(); }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                      >
+                        Remove upload
+                      </button>
+                      {uploadedFileDownloaded && (
+                        <span className="text-xs font-semibold text-emerald-700">Download initiated</span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      Original upload remains available in this session if processing fails. Download it before replacing or removing it.
                     </p>
                   </div>
                 ) : (
@@ -724,12 +840,34 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 </p>
               )}
 
-              {recordedUrl && !isRecording && (
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200">
-                  <audio controls src={recordedUrl} className="h-9 max-w-md w-full" />
-                  <span className="text-xs text-slate-500">
-                    Transient browser clip ready — discarded after transcription.
-                  </span>
+              {recordedUrl && recordedBlob && !isRecording && (
+                <div className="space-y-3 border-t border-slate-200 pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Recording ready</p>
+                      <p className="text-xs text-slate-500">
+                        {recordingFilename} · {formatFileSize(recordedBlob.size)} · {formatSeconds(recordSeconds)}
+                      </p>
+                    </div>
+                    {recordingDownloaded && (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                        <CheckCircle2 className="h-4 w-4" /> Download initiated
+                      </span>
+                    )}
+                  </div>
+                  <audio controls src={recordedUrl} className="h-10 w-full max-w-xl" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={downloadRecordedAudio}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0B7185] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#07596B]"
+                    >
+                      <Download className="h-4 w-4" /> Download Recording
+                    </button>
+                    <span className="text-xs text-slate-600">
+                      Your original audio stays available while this session remains open, even if transcription fails.
+                    </span>
+                  </div>
                 </div>
               )}
             </div>
@@ -881,7 +1019,22 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           {errorMessage && (
             <div className="flex items-start gap-2.5 p-3.5 rounded-lg border border-red-200 bg-red-50 text-red-800 text-xs">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{errorMessage}</span>
+              <div className="min-w-0 flex-1 space-y-2">
+                <p>{errorMessage}</p>
+                {inputTab === 'record' && recordedBlob && (
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
+                    <p className="font-semibold">Your recording is safe.</p>
+                    <p className="mt-0.5">Transcription could not be completed. You can download your audio or try again.</p>
+                    <button
+                      type="button"
+                      onClick={downloadRecordedAudio}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
+                    >
+                      <Download className="h-3.5 w-3.5" /> Download Recording
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
