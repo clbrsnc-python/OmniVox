@@ -115,45 +115,53 @@ function escapeHtml(input: string): string {
 /**
  * Exports a Word / Google Docs compatible UTF-8 HTML .doc file with explicit Bengali Unicode shaping fonts.
  */
-export function exportResultAsWordDoc(result: OmniVoxResult): void {
-  const originalRows = result.originalSegments
-    .map(
-      (s) =>
-        `<p style="margin:6px 0;"><strong style="font-family:Consolas,monospace;color:#1557C0;">[${escapeHtml(
-          s.timestamp
-        )}] ${escapeHtml(s.speaker)}:</strong> ${escapeHtml(s.text)}</p>`
-    )
-    .join('');
+export function exportResultAsWordDoc(
+  result: OmniVoxResult,
+  display: 'timestamped' | 'plain' = 'timestamped'
+): void {
+  const includeTimestamp = display === 'timestamped';
+  const renderTranscriptTable = (segments: OmniVoxResult['originalSegments']) => {
+    const headers = `${includeTimestamp ? '<th>Timestamp</th>' : ''}<th>Speaker</th><th>Transcript</th>`;
+    const timestampPattern = /\[\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*\]\s*/g;
 
-  const englishRows = result.englishSegments
-    .map(
-      (s) =>
-        `<p style="margin:6px 0;"><strong style="font-family:Consolas,monospace;color:#1557C0;">[${escapeHtml(
-          s.timestamp
-        )}] ${escapeHtml(s.speaker)}:</strong> ${escapeHtml(s.text)}</p>`
-    )
-    .join('');
+    // Plain mode is a reading view: combine consecutive ASR chunks from the same speaker.
+    const displaySegments = includeTimestamp ? segments : segments.reduce<Array<{ speaker: string; text: string }>>((groups, segment) => {
+      const speaker = segment.speaker?.trim() || 'Speaker not identified';
+      const cleanText = segment.text.replace(timestampPattern, '').replace(/\s+/g, ' ').trim();
+      if (!cleanText) return groups;
+      const previous = groups[groups.length - 1];
+      if (previous && previous.speaker === speaker) previous.text = `${previous.text} ${cleanText}`.trim();
+      else groups.push({ speaker, text: cleanText });
+      return groups;
+    }, []);
 
-  const summaryList = result.coreSummary
-    .map((b) => `<li style="margin:4px 0;">${escapeHtml(b)}</li>`)
-    .join('');
+    let previousSpeaker: string | null = null;
+    const rows = displaySegments.flatMap((segment) => {
+      const speakerName = segment.speaker?.trim() || 'Speaker not identified';
+      const speakerChanged = previousSpeaker !== speakerName;
+      previousSpeaker = speakerName;
+      const matches = includeTimestamp ? [...segment.text.matchAll(timestampPattern)] : [];
+      const splitRows = includeTimestamp && matches.length
+        ? matches.map((match, index) => {
+            const rowStart = (match.index ?? 0) + match[0].length;
+            const rowEnd = index + 1 < matches.length ? (matches[index + 1].index ?? segment.text.length) : segment.text.length;
+            const parts = match[1].split(':');
+            const timestamp = parts.length === 2 ? `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}` : match[1];
+            return { timestamp, text: segment.text.slice(rowStart, rowEnd).trim() };
+          }).filter((row) => row.text.length > 0)
+        : [{ timestamp: includeTimestamp ? segment.timestamp || '' : '', text: segment.text.trim() }];
+      return splitRows.map((row, rowIndex) => {
+        const speakerCell = speakerChanged && rowIndex === 0 ? escapeHtml(speakerName) : '';
+        return `<tr>${includeTimestamp ? `<td class="timestamp">${escapeHtml(row.timestamp)}</td>` : ''}<td class="speaker">${speakerCell}</td><td class="transcript">${escapeHtml(row.text)}</td></tr>`;
+      });
+    }).join('');
+    return `<table class="transcript-table"><thead><tr>${headers}</tr></thead><tbody>${rows || `<tr><td colspan="${includeTimestamp ? 3 : 2}">No segments.</td></tr>`}</tbody></table>`;
+  };
 
-  const conceptList = result.keyConcepts
-    .map(
-      (c) =>
-        `<li style="margin:4px 0;"><strong>${escapeHtml(c.term)}:</strong> ${escapeHtml(
-          c.explanation
-        )}</li>`
-    )
-    .join('');
-
-  const actionList = result.actionItems
-    .map((a) => `<li style="margin:4px 0;">${escapeHtml(a)}</li>`)
-    .join('');
-
-  const studyList = result.studyPrompts
-    .map((q) => `<li style="margin:4px 0;">${escapeHtml(q)}</li>`)
-    .join('');
+  const summaryList = result.coreSummary.map((b) => `<li>${escapeHtml(b)}</li>`).join('');
+  const conceptList = result.keyConcepts.map((c) => `<li><strong>${escapeHtml(c.term)}:</strong> ${escapeHtml(c.explanation)}</li>`).join('');
+  const actionList = result.actionItems.map((a) => `<li>${escapeHtml(a)}</li>`).join('');
+  const studyList = result.studyPrompts.map((q) => `<li>${escapeHtml(q)}</li>`).join('');
 
   const html = `<!DOCTYPE html>
 <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" lang="bn">
@@ -161,25 +169,26 @@ export function exportResultAsWordDoc(result: OmniVoxResult): void {
 <meta charset="utf-8" />
 <title>OmniVox — ${escapeHtml(result.sourceLabel)}</title>
 <style>
-  body { font-family: 'Noto Sans Bengali', 'Nirmala UI', 'Kalpurush', 'Segoe UI', sans-serif; color: #0F172A; line-height: 1.65; max-width: 820px; margin: 24px auto; }
+  body { font-family: 'Noto Sans Bengali', 'Nirmala UI', 'Kalpurush', 'Segoe UI', sans-serif; color: #0F172A; line-height: 1.65; margin: 24px; }
   h1 { font-size: 20pt; color: #1557C0; margin-bottom: 4px; }
   h2 { font-size: 13pt; color: #0F172A; border-bottom: 1px solid #CBD5E1; padding-bottom: 4px; margin-top: 20px; }
   .meta { font-size: 9.5pt; color: #475569; margin-bottom: 16px; }
+  .transcript-table { width: 100%; border-collapse: collapse; table-layout: auto; margin: 8px 0 18px; }
+  .transcript-table th, .transcript-table td { border: 1px solid #CBD5E1; padding: 7px 9px; text-align: left; vertical-align: top; }
+  .transcript-table th { background: #E7F3F7; color: #0F172A; font-weight: bold; }
+  .transcript-table .timestamp { width: 12%; white-space: nowrap; font-family: Consolas, monospace; color: #1557C0; }
+  .transcript-table .speaker { width: 20%; }
+  .transcript-table .transcript { width: auto; }
+  li { margin: 4px 0; }
 </style>
 </head>
 <body>
   <h1>OmniVox — ${escapeHtml(result.sourceLabel)}</h1>
-  <div class="meta">
-    Mode: ${escapeHtml(result.mode)} | Detected Language(s): ${escapeHtml(
-    result.detectedLanguages
-  )} | Status: ${escapeHtml(result.status)} | Processed (IST): ${escapeHtml(
-    result.createdAtIst
-  )} | Encoding: ${escapeHtml(result.safeguard.encodingStandard)}
-  </div>
+  <div class="meta">Mode: ${escapeHtml(result.mode)} | Detected Language(s): ${escapeHtml(result.detectedLanguages)} | Status: ${escapeHtml(result.status)} | Processed (IST): ${escapeHtml(result.createdAtIst)} | Encoding: ${escapeHtml(result.safeguard.encodingStandard)}</div>
   <h2>1. Original Transcript</h2>
-  ${originalRows || '<p>No segments.</p>'}
+  ${renderTranscriptTable(result.originalSegments)}
   <h2>2. English Translation</h2>
-  ${englishRows || '<p>No translation segments.</p>'}
+  ${renderTranscriptTable(result.englishSegments)}
   <h2>3. Structured Work Output</h2>
   ${summaryList ? `<h3>Core Summary</h3><ul>${summaryList}</ul>` : ''}
   ${conceptList ? `<h3>Key Concepts / Terms</h3><ul>${conceptList}</ul>` : ''}

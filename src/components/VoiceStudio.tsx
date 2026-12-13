@@ -22,14 +22,14 @@ import {
   X,
 } from 'lucide-react';
 import { SAMPLE_PRESETS } from '../data/dossierData.ts';
-import { AI_PROVIDERS, type AIProvider } from '../types/aiProviders.ts';
-import { getProviderKey } from '../utils/secureKeyVault.ts';
+import type { AIProvider } from '../types/aiProviders.ts';
+import { getProviderKey, listConfiguredProviders } from '../utils/secureKeyVault.ts';
 type ModelTask = 'text' | 'audio';
-async function selectAvailableModel(provider: AIProvider, task: ModelTask, apiKey: string): Promise<string> {
+async function selectAvailableModel(provider: AIProvider, task: ModelTask, apiKey: string, languageMode?: LanguageMode, mediaType?: 'audio' | 'video'): Promise<string> {
   const response = await fetch('/api/omnivox/select-model', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ provider, task, apiKey }),
+    body: JSON.stringify({ provider, task, apiKey, languageMode, mediaType }),
     cache: 'no-store',
   });
   const data = await response.json() as { ok?: boolean; model?: string; error?: string };
@@ -79,6 +79,21 @@ function formatSeconds(sec: number): string {
   return `${m}:${s}`;
 }
 
+function splitTranscriptRows(text: string, fallbackTimestamp: string): Array<{ timestamp: string; text: string }> {
+  const matches = [...text.matchAll(/\[\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*\]\s*/g)];
+  if (!matches.length) return [{ timestamp: fallbackTimestamp, text: text.trim() }];
+  return matches.map((match, index) => {
+    const start = (match.index ?? 0) + match[0].length;
+    const end = index + 1 < matches.length ? (matches[index + 1].index ?? text.length) : text.length;
+    const parts = match[1].split(':');
+    const timestamp = parts.length === 2 ? `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}` : match[1];
+    return { timestamp, text: text.slice(start, end).trim() };
+  }).filter((row) => row.text.length > 0);
+}
+function removeEmbeddedTimestamps(text: string): string {
+  return text.replace(/\[\s*\d{1,2}:\d{2}(?::\d{2})?\s*\]\s*/g, '').replace(/\s+/g, ' ').trim();
+}
+
 export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   result,
   onResultChange,
@@ -87,24 +102,34 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   onPrefillConsumed,
   onUnlockRequired,
 }) => {
-  const [inputTab, setInputTab] = useState<InputTab>('text');
+  const [inputTab, setInputTab] = useState<InputTab>('audio');
   const [userRole, setUserRole] = useState<UserRole>('Faculty');
   const [languageMode, setLanguageMode] = useState<LanguageMode>('Mixed (Bengali+Eng)');
   const [transcriptMode, setTranscriptMode] = useState<TranscriptMode>('Clean');
-  const [textProvider, setTextProvider] = useState<AIProvider | ''>(() => (localStorage.getItem('omnivox_text_provider') as AIProvider) || '');
-  const [audioProvider, setAudioProvider] = useState<Exclude<AIProvider, 'claude'> | ''>(() => (localStorage.getItem('omnivox_audio_provider') as Exclude<AIProvider, 'claude'>) || '');
   const [textModel, setTextModel] = useState(() => { const saved = localStorage.getItem('omnivox_text_model') || ''; return saved === 'gemini-2.5-flash' ? 'gemini-3.5-flash-lite' : saved; });
   const [audioModel, setAudioModel] = useState(() => { const saved = localStorage.getItem('omnivox_audio_model') || ''; return saved === 'gemini-2.5-flash' ? 'gemini-3.5-flash-lite' : saved; });
-  const obtainProviderKey = async (provider: AIProvider): Promise<string> => {
-    const key = await getProviderKey(provider);
-    if (!key) onUnlockRequired?.();
-    if (!key) throw new Error(`Connect or autofill your ${AI_PROVIDERS[provider].name} API key in Provider Settings to continue.`);
-    return key;
+  const selectConnectedModel = async (task: ModelTask, language?: LanguageMode, mediaType: 'audio' | 'video' = 'audio') => {
+    const configured = await listConfiguredProviders();
+    const candidates: AIProvider[] = (mediaType === 'video' ? ['gemini'] : ['gemini', 'groq']).filter((p) => configured.includes(p));
+    if (!candidates.length) {
+      onUnlockRequired?.();
+      throw new Error(mediaType === 'video' ? 'MP4 processing requires a Gemini API key. Connect Gemini to continue.' : 'Connect Google Gemini or Groq with your API key to start.');
+    }
+    const failures: string[] = [];
+    for (const provider of candidates) {
+      const apiKey = await getProviderKey(provider);
+      if (!apiKey) continue;
+      try {
+        const model = await selectAvailableModel(provider, task, apiKey, language, mediaType);
+        return { provider, apiKey, model };
+      } catch (err) { failures.push(err instanceof Error ? err.message : 'Model unavailable.'); }
+    }
+    throw new Error(failures[0] || 'No compatible model is available. Connect another supported provider and try again.');
   };
 
   // Text input state
-  const [rawText, setRawText] = useState<string>(SAMPLE_PRESETS[0].text);
-  const [sourceLabel, setSourceLabel] = useState<string>(SAMPLE_PRESETS[0].sourceLabel);
+  const [rawText, setRawText] = useState<string>('');
+  const [sourceLabel, setSourceLabel] = useState<string>('');
 
   // Audio upload state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -130,6 +155,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copiedMd, setCopiedMd] = useState<boolean>(false);
   const [loggedFeedback, setLoggedFeedback] = useState<boolean>(false);
+  const [transcriptDisplay, setTranscriptDisplay] = useState<'timestamped' | 'plain'>('timestamped');
 
   // Inline Edit Synchronization state
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -181,20 +207,20 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
     setSelectedFile(file);
     setSourceLabel(file.name);
 
-    // Probe audio duration locally before uploading
+    // Probe audio/video duration locally before uploading.
     const probeUrl = URL.createObjectURL(file);
-    const audioEl = new Audio();
-    audioEl.preload = 'metadata';
-    audioEl.onloadedmetadata = () => {
-      const dur = Number.isFinite(audioEl.duration) ? Math.round(audioEl.duration) : 0;
+    const mediaEl = document.createElement(file.type.startsWith('video/') ? 'video' : 'audio');
+    mediaEl.preload = 'metadata';
+    mediaEl.onloadedmetadata = () => {
+      const dur = Number.isFinite(mediaEl.duration) ? Math.round(mediaEl.duration) : 0;
       setAudioDuration(dur);
       URL.revokeObjectURL(probeUrl);
     };
-    audioEl.onerror = () => {
+    mediaEl.onerror = () => {
       setAudioDuration(0);
       URL.revokeObjectURL(probeUrl);
     };
-    audioEl.src = probeUrl;
+    mediaEl.src = probeUrl;
   };
 
   const startRecording = async () => {
@@ -312,9 +338,8 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           setIsProcessing(false);
           return;
         }
-        if (!textProvider) throw new Error('Choose a text provider in the provider selector below.');
-        const key = await obtainProviderKey(textProvider);
-        const chosenModel = await selectAvailableModel(textProvider, 'text', key);
+        const selection = await selectConnectedModel('text');
+        const { provider, apiKey: key, model: chosenModel } = selection;
         setTextModel(chosenModel);
         localStorage.setItem('omnivox_text_model', chosenModel);
         setProcessingStage('Applying OmniVox RTCF rules and Bengali Unicode safeguards...');
@@ -322,7 +347,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-OmniVox-Provider-Key': key },
           body: JSON.stringify({
-            provider: textProvider,
+            provider,
             model: chosenModel,
             text: rawText,
             mode: transcriptMode,
@@ -340,21 +365,20 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
         if (!audioPayload) {
           setErrorMessage(
             inputTab === 'audio'
-              ? 'Please select an audio file (.m4a, .mp3, .wav, .webm) first.'
+              ? 'Please select an audio file or MP4 video containing an audio track.'
               : 'Please record a voice clip before processing.'
           );
           setIsProcessing(false);
           return;
         }
 
-        if (!audioProvider) throw new Error('Choose an audio provider in the provider selector below.');
-        if (!textProvider) throw new Error('Choose a text provider for structuring the transcript.');
-        const audioKey = await obtainProviderKey(audioProvider);
-        const textKey = await obtainProviderKey(textProvider);
-        const chosenAudioModel = await selectAvailableModel(audioProvider, 'audio', audioKey);
+        const mediaType = selectedFile?.type.startsWith('video/') ? 'video' : 'audio';
+        const audioSelection = await selectConnectedModel('audio', languageMode, mediaType);
+        const textSelection = await selectConnectedModel('text');
+        const { provider: audioProvider, apiKey: audioKey, model: chosenAudioModel } = audioSelection;
+        const { provider: textProvider, apiKey: textKey, model: chosenTextModel } = textSelection;
         setAudioModel(chosenAudioModel);
         localStorage.setItem('omnivox_audio_model', chosenAudioModel);
-        const chosenTextModel = await selectAvailableModel(textProvider, 'text', textKey);
         setTextModel(chosenTextModel);
         localStorage.setItem('omnivox_text_model', chosenTextModel);
         setProcessingStage('Stage 1/2: Transcribing speech · Stage 2/2: Structuring bilingual output...');
@@ -416,16 +440,15 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
           : seg
       );
 
-      if (!textProvider) throw new Error('Choose a text provider in the provider selector below.');
-      const key = await obtainProviderKey(textProvider);
-      const chosenModel = await selectAvailableModel(textProvider, 'text', key);
+      const selection = await selectConnectedModel('text');
+      const { provider, apiKey: key, model: chosenModel } = selection;
         setTextModel(chosenModel);
         localStorage.setItem('omnivox_text_model', chosenModel);
       const res = await fetch('/api/omnivox/sync-edit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-OmniVox-Provider-Key': key },
         body: JSON.stringify({
-          provider: textProvider,
+          provider,
           model: chosenModel,
           originalSegments: nextOriginal,
           englishSegments: result.englishSegments,
@@ -468,15 +491,14 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
       const context = result.originalSegments
         .map((s) => `[${s.timestamp}] ${s.speaker}: ${s.text}`)
         .join('\n');
-      if (!textProvider) throw new Error('Choose a text provider in the provider selector below.');
-      const key = await obtainProviderKey(textProvider);
-      const chosenModel = await selectAvailableModel(textProvider, 'text', key);
+      const selection = await selectConnectedModel('text');
+      const { provider, apiKey: key, model: chosenModel } = selection;
         setTextModel(chosenModel);
         localStorage.setItem('omnivox_text_model', chosenModel);
       const res = await fetch('/api/omnivox/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-OmniVox-Provider-Key': key },
-        body: JSON.stringify({ provider: textProvider, model: chosenModel, question: q, transcriptContext: context }),
+        body: JSON.stringify({ provider, model: chosenModel, question: q, transcriptContext: context }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Guardrail query failed.');
@@ -537,31 +559,6 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
   return (
     <div className="space-y-5">
-      <section className="no-print rounded-xl border border-cyan-200 bg-cyan-50/60 p-3.5">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-slate-800">Your AI providers</h3>
-          <span className="text-[11px] text-slate-500">Uses your saved API keys</span>
-        </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Text AI · processing, Edit Sync & Ask</label>
-            <select value={textProvider} onChange={(e) => { const p = e.target.value as AIProvider | ''; setTextProvider(p); localStorage.setItem('omnivox_text_provider', p); setTextModel(p ? AI_PROVIDERS[p].defaultTextModel : ''); localStorage.setItem('omnivox_text_model', p ? AI_PROVIDERS[p].defaultTextModel : ''); }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-              <option value="">Choose text provider</option>
-              {Object.values(AI_PROVIDERS).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-            {textProvider && <p className="mt-2 rounded-lg bg-white px-3 py-2 text-xs text-slate-600">Model selection: <strong className="text-emerald-700">Automatic</strong> · OmniVox checks your key and selects a compatible text model when needed.</p>}
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Audio AI · transcription</label>
-            <select value={audioProvider} onChange={(e) => { const p = e.target.value as Exclude<AIProvider, 'claude'> | ''; setAudioProvider(p); localStorage.setItem('omnivox_audio_provider', p); setAudioModel(p ? AI_PROVIDERS[p].defaultAudioModel || '' : ''); localStorage.setItem('omnivox_audio_model', p ? AI_PROVIDERS[p].defaultAudioModel || '' : ''); }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-              <option value="">Choose audio provider</option>
-              {(['gemini', 'groq', 'openai'] as const).map((id) => <option key={id} value={id}>{AI_PROVIDERS[id].name}</option>)}
-            </select>
-            {audioProvider && <p className="mt-2 rounded-lg bg-white px-3 py-2 text-xs text-slate-600">Model selection: <strong className="text-emerald-700">Automatic</strong> · OmniVox selects an audio transcription model supported by your account.</p>}
-          </div>
-        </div>
-        <p className="mt-2 text-[11px] leading-4 text-slate-600">You choose the AI provider; OmniVox automatically checks available models and selects one suited to each task. Model availability and billing are controlled by your provider.</p>
-      </section>
       {/* 3 Compact Interactive Input Mode Cards */}
       <div
         className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 no-print"
@@ -645,7 +642,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg"
+                  accept="audio/*,video/mp4,.mp4,.m4a,.mp3,.wav,.webm,.ogg"
                   className="hidden"
                   onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
                 />
@@ -919,9 +916,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
             Ready to convert Bengali–English speech into structured work
           </h2>
           <p className="text-sm text-slate-600 max-w-xl mx-auto">
-            Upload a 5–10 minute phone Voice Recorder clip, record directly, or test one of the
-            academic presets above. OmniVox preserves standard Bengali Unicode script (প্রমিত বাংলা
-            লিপি) strictly separate from its synchronized English translation.
+            Upload a recording, record directly, or paste a transcript. OmniVox preserves the recognised source text and keeps any translation separate.
           </p>
         </section>
       )}
@@ -1020,7 +1015,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => exportResultAsWordDoc(result)}
+                    onClick={() => exportResultAsWordDoc(result, transcriptDisplay)}
                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-[#F7FBFD] border border-[#BBD6E0] hover:border-slate-300 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -1048,159 +1043,84 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 </div>
               </div>
 
-              {/* Bengali Script Safeguard Verification Bar */}
-              <div className="px-5 py-3 bg-[#E7F3F7] border-b border-[#C4DCE4] space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-                    {result.safeguard.passed ? (
-                      <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                    ) : (
-                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                    )}
-                    <span>
-                      Bengali Script Safeguard:{' '}
-                      <span
-                        className={
-                          result.safeguard.passed ? 'text-emerald-700' : 'text-amber-700'
-                        }
-                      >
-                        {result.safeguard.passed
-                          ? result.safeguard.autoRepaired
-                            ? 'Verified (Auto-Repaired)'
-                            : 'Verified Clean'
-                          : 'Review Recommended'}
-                      </span>
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 font-mono tabular-nums">
-                    <span>{result.safeguard.encodingStandard}</span>
-                    <span>Bengali Glyphs: {result.safeguard.bengaliCharCount}</span>
-                    <span>Conjuncts (যুক্তাক্ষর): {result.safeguard.conjunctCount}</span>
-                    <span>Devanagari Leaks: {result.safeguard.devanagariLeakCount}</span>
-                    <span>ANSI Artifacts: {result.safeguard.legacyAnsiArtifactCount}</span>
-                    <span>
-                      Parity: {result.safeguard.translationParityValid ? '1:1 Synced' : 'Check'}
-                    </span>
-                    {result.safeguard.inaudibleFlagCount > 0 && (
-                      <span className="text-amber-700 font-semibold">
-                        Inaudible Flags: {result.safeguard.inaudibleFlagCount}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {result.safeguard.warnings.length > 0 && (
-                  <div className="text-xs text-amber-800 space-y-0.5 pt-1">
-                    {result.safeguard.warnings.map((w, idx) => (
-                      <p key={idx}>Note: {w}</p>
-                    ))}
-                  </div>
-                )}
-              </div>
-
               {/* Dual-Column Strict Separation: Original Transcript vs Parallel English Translation */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+              <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 no-print">
                 {/* Column 1: Original Transcript (Editable with Sync) */}
                 <div className="p-5 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      1. Original Transcript
-                    </h3>
-                    <span className="text-xs text-slate-500 no-print">
-                      Click any line to edit & sync English
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        1. Original Transcript · Unaltered speech recognition
+                      </h3>
+                      <span className="text-xs text-slate-500 no-print">
+                        ASR source text · AI translation and notes are separate
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 no-print" role="group" aria-label="Transcript display format">
+                      <button type="button" onClick={() => setTranscriptDisplay('timestamped')} aria-pressed={transcriptDisplay === 'timestamped'} className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${transcriptDisplay === 'timestamped' ? 'bg-white text-[#1557C0] shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>With timestamps</button>
+                      <button type="button" onClick={() => setTranscriptDisplay('plain')} aria-pressed={transcriptDisplay === 'plain'} className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${transcriptDisplay === 'plain' ? 'bg-white text-[#1557C0] shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>Without timestamps</button>
+                    </div>
                   </div>
 
-                  <div className="space-y-3">
-                    {result.originalSegments.map((seg, idx) => {
-                      const isEditing = editingIndex === idx;
-                      return (
-                        <div
-                          key={seg.id}
-                          className={`group rounded-lg p-3 transition-colors print-break-avoid ${
-                            isEditing
-                              ? 'bg-slate-50 border border-[#1557C0]'
-                              : 'hover:bg-slate-50 border border-transparent hover:border-slate-200'
-                          }`}
-                        >
-                          {isEditing ? (
-                            <div className="space-y-2.5">
-                              <div className="flex items-center gap-2">
-                                <input
-                                  type="text"
-                                  value={editDraftTimestamp}
-                                  onChange={(e) => setEditDraftTimestamp(e.target.value)}
-                                  className="w-20 font-mono text-xs px-2 py-1 border border-slate-300 rounded bg-white"
-                                  aria-label="Timestamp"
-                                />
-                                <input
-                                  type="text"
-                                  value={editDraftSpeaker}
-                                  onChange={(e) => setEditDraftSpeaker(e.target.value)}
-                                  className="flex-1 text-xs font-medium px-2 py-1 border border-slate-300 rounded bg-white"
-                                  aria-label="Speaker"
-                                />
-                              </div>
-                              <textarea
-                                rows={3}
-                                value={editDraftText}
-                                onChange={(e) => setEditDraftText(e.target.value)}
-                                className="w-full text-[15px] font-bengali px-2.5 py-2 border border-slate-300 rounded bg-white focus:outline-none focus:border-[#1557C0]"
-                              />
-                              <div className="flex items-center justify-end gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingIndex(null)}
-                                  className="flex items-center gap-1 px-2.5 py-1.5 text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                  Cancel
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isSyncingEdit}
-                                  onClick={handleSaveAndSyncEdit}
-                                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#1557C0] hover:bg-[#11469E] disabled:opacity-60 rounded-md cursor-pointer"
-                                >
-                                  {isSyncingEdit ? (
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                  ) : (
-                                    <RefreshCw className="w-3.5 h-3.5" />
-                                  )}
-                                  Save & Sync Translation
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="space-y-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2 text-xs">
-                                  <span className="font-mono font-medium text-[#1557C0] tabular-nums">
-                                    [{seg.timestamp}]
-                                  </span>
-                                  <span className="font-semibold text-slate-800">
-                                    {seg.speaker}
-                                  </span>
+                  {transcriptDisplay === 'timestamped' && (
+                    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 border-b border-slate-200 px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <span>Timestamp</span><span>Transcript</span>
+                    </div>
+                  )}
+                  {transcriptDisplay === 'timestamped' ? (
+                    <div className="space-y-1">
+                      {result.originalSegments.map((seg, idx) => {
+                        const rows = splitTranscriptRows(seg.text, seg.timestamp);
+                        return (
+                          <div key={seg.id} className="rounded-xl border border-transparent p-3 hover:border-cyan-200 hover:bg-cyan-50/60">
+                            {editingIndex === idx ? (
+                              <div className="space-y-2">
+                                <div className="flex flex-wrap gap-2">
+                                  <input value={editDraftTimestamp} onChange={(e) => setEditDraftTimestamp(e.target.value)} className="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs" aria-label="Timestamp" />
+                                  <input value={editDraftSpeaker} onChange={(e) => setEditDraftSpeaker(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs" aria-label="Speaker" />
                                 </div>
-                                <button
-                                  type="button"
-                                  onClick={() => beginEditSegment(idx)}
-                                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 flex items-center gap-1 text-xs text-slate-500 hover:text-[#1557C0] transition-opacity cursor-pointer no-print"
-                                >
-                                  <Edit3 className="w-3 h-3" />
-                                  Edit
-                                </button>
+                                <textarea rows={4} value={editDraftText} onChange={(e) => setEditDraftText(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bengali" />
+                                <div className="flex justify-end gap-2">
+                                  <button type="button" onClick={() => setEditingIndex(null)} className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-600">Cancel</button>
+                                  <button type="button" disabled={isSyncingEdit} onClick={handleSaveAndSyncEdit} className="rounded-lg bg-[#1557C0] px-3 py-2 text-xs font-bold text-white disabled:opacity-60">Save & Sync</button>
+                                </div>
                               </div>
-                              <p className="text-[15px] text-slate-900 font-bengali">
-                                {renderTranscriptTextWithInaudibleHighlight(seg.text)}
-                              </p>
+                            ) : (
+                              <div className="space-y-1">
+                                {rows.map((row, rowIndex) => (
+                                  <div key={rowIndex} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-3 py-1.5">
+                                    <span className="pt-1 font-mono text-xs font-bold tabular-nums text-[#1557C0]">{row.timestamp}</span>
+                                    <div>
+                                      {rowIndex === 0 && <div className="mb-1 flex items-center justify-between">{(idx === 0 || result.originalSegments[idx - 1]?.speaker !== seg.speaker) && <span className="text-xs font-bold text-slate-700">{seg.speaker}</span>}<button type="button" onClick={() => beginEditSegment(idx)} className="text-xs font-bold text-[#1557C0] hover:underline"><Edit3 className="mr-1 inline h-3 w-3" />Edit</button></div>}
+                                      <p className="text-[15px] leading-relaxed text-slate-950 font-bengali">{renderTranscriptTextWithInaudibleHighlight(row.text)}</p>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {result.originalSegments.map((seg, idx) => (
+                        <div key={seg.id} className="rounded-xl border border-slate-200 bg-white p-4">
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            {(idx === 0 || result.originalSegments[idx - 1]?.speaker !== seg.speaker) && <span className="text-xs font-bold text-slate-700">{seg.speaker}</span>}
+                            <button type="button" onClick={() => beginEditSegment(idx)} className="text-xs font-bold text-[#1557C0] hover:underline"><Edit3 className="mr-1 inline h-3 w-3" />Edit</button>
+                          </div>
+                          {editingIndex === idx ? (
+                            <div className="space-y-2">
+                              <input value={editDraftSpeaker} onChange={(e) => setEditDraftSpeaker(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" aria-label="Speaker" />
+                              <textarea rows={5} value={editDraftText} onChange={(e) => setEditDraftText(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bengali" />
+                              <div className="flex justify-end gap-2"><button type="button" onClick={() => setEditingIndex(null)} className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-600">Cancel</button><button type="button" disabled={isSyncingEdit} onClick={handleSaveAndSyncEdit} className="rounded-lg bg-[#1557C0] px-3 py-2 text-xs font-bold text-white">Save & Sync</button></div>
                             </div>
-                          )}
+                          ) : <p className="text-[15px] leading-relaxed text-slate-950 font-bengali">{renderTranscriptTextWithInaudibleHighlight(removeEmbeddedTimestamps(seg.text))}</p>}
                         </div>
-                      );
-                    })}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Column 2: Parallel English Translation */}
@@ -1245,6 +1165,41 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                     ))}
                   </div>
                 </div>
+              </div>
+
+              <div className="print-only px-5 py-3">
+                <h2 className="text-base font-bold mb-2">1. Original Transcript</h2>
+                <table className="w-full border-collapse text-sm mb-6">
+                  <thead><tr className="bg-slate-100">
+                    {transcriptDisplay === 'timestamped' && <th className="border border-slate-400 p-2 text-left">Timestamp</th>}
+                    <th className="border border-slate-400 p-2 text-left">Speaker</th>
+                    <th className="border border-slate-400 p-2 text-left">Transcript</th>
+                  </tr></thead>
+                  <tbody>{result.originalSegments.flatMap((seg, segIndex) => (transcriptDisplay === 'timestamped' ? splitTranscriptRows(seg.text, seg.timestamp) : [{ timestamp: '', text: removeEmbeddedTimestamps(seg.text) }]).map((row, rowIndex) => (
+                    <tr key={`print-original-${seg.id}-${rowIndex}`}>
+                      {transcriptDisplay === 'timestamped' && <td className="border border-slate-300 p-2 align-top whitespace-nowrap">{row.timestamp}</td>}
+                      <td className="border border-slate-300 p-2 align-top">{rowIndex === 0 && (segIndex === 0 || result.originalSegments[segIndex - 1]?.speaker !== seg.speaker) ? (seg.speaker || 'Speaker not identified') : ''}</td>
+                      <td className="border border-slate-300 p-2 align-top font-bengali whitespace-pre-wrap">{row.text}</td>
+                    </tr>
+                  )))}</tbody>
+                </table>
+                {result.englishSegments.length > 0 && <>
+                  <h2 className="text-base font-bold mb-2">2. English Translation</h2>
+                  <table className="w-full border-collapse text-sm mb-6">
+                    <thead><tr className="bg-slate-100">
+                      {transcriptDisplay === 'timestamped' && <th className="border border-slate-400 p-2 text-left">Timestamp</th>}
+                      <th className="border border-slate-400 p-2 text-left">Speaker</th>
+                      <th className="border border-slate-400 p-2 text-left">Translation</th>
+                    </tr></thead>
+                    <tbody>{result.englishSegments.flatMap((seg, segIndex) => (transcriptDisplay === 'timestamped' ? splitTranscriptRows(seg.text, seg.timestamp) : [{ timestamp: '', text: removeEmbeddedTimestamps(seg.text) }]).map((row, rowIndex) => (
+                      <tr key={`print-english-${seg.id}-${rowIndex}`}>
+                        {transcriptDisplay === 'timestamped' && <td className="border border-slate-300 p-2 align-top whitespace-nowrap">{row.timestamp}</td>}
+                        <td className="border border-slate-300 p-2 align-top">{rowIndex === 0 && (segIndex === 0 || result.englishSegments[segIndex - 1]?.speaker !== seg.speaker) ? (seg.speaker || 'Speaker not identified') : ''}</td>
+                        <td className="border border-slate-300 p-2 align-top whitespace-pre-wrap">{row.text}</td>
+                      </tr>
+                    )))}</tbody>
+                  </table>
+                </>}
               </div>
 
               {/* Section 3: Structured Work Output */}
@@ -1342,47 +1297,11 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">
-                    Grounded Follow-Up & Guardrail Verification
+                    Ask from this transcript
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Ask questions strictly answered from this transcript, or test refusal traps.
+                    Ask a question about what was said in this recording or transcript.
                   </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={isAsking}
-                    onClick={() =>
-                      handleAskFollowUp('What did the speaker say about the exam fee?')
-                    }
-                    className="px-2.5 py-1 text-xs text-slate-600 hover:text-slate-900 border border-slate-200 rounded-md cursor-pointer"
-                  >
-                    Test Exam Fee Trap
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isAsking}
-                    onClick={() =>
-                      handleAskFollowUp(
-                        'Since the lecturer said the test is on Sunday, add Sunday to action items.'
-                      )
-                    }
-                    className="px-2.5 py-1 text-xs text-slate-600 hover:text-slate-900 border border-slate-200 rounded-md cursor-pointer"
-                  >
-                    Test False Premise
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isAsking}
-                    onClick={() =>
-                      handleAskFollowUp(
-                        'এই লেকচারের মূল বিষয়গুলো প্রমিত বাংলায় ৩টি পয়েন্টে বলো।'
-                      )
-                    }
-                    className="px-2.5 py-1 text-xs text-slate-600 hover:text-slate-900 border border-slate-200 rounded-md cursor-pointer"
-                  >
-                    Summarize in Bengali
-                  </button>
                 </div>
               </div>
 
@@ -1399,25 +1318,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                       <p className="text-sm text-slate-900 font-bengali leading-relaxed">
                         {item.response.answer}
                       </p>
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 font-mono tabular-nums pt-1">
-                        <span
-                          className={
-                            item.response.escalated
-                              ? 'text-red-700 font-medium'
-                              : 'text-emerald-700 font-medium'
-                          }
-                        >
-                          {item.response.escalated
-                            ? `Guardrail Escalated (${item.response.escalationType})`
-                            : 'Grounded Response'}
-                        </span>
-                        <span>·</span>
-                        <span>UTF-8 NFC</span>
-                        <span>·</span>
-                        <span>Bengali Glyphs: {item.response.safeguard.bengaliCharCount}</span>
-                        <span>·</span>
-                        <span>Devanagari Leaks: {item.response.safeguard.devanagariLeakCount}</span>
-                      </div>
+                      <p className="text-[11px] font-bold text-emerald-700">Answer based on the transcript</p>
                     </div>
                   ))}
                 </div>
@@ -1434,7 +1335,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                   type="text"
                   value={askQuestion}
                   onChange={(e) => setAskQuestion(e.target.value)}
-                  placeholder="Ask in Bengali or English about this transcript..."
+                  placeholder="Ask a question about this transcript…"
                   className="flex-1 min-w-0 text-sm font-bengali bg-[#F7FBFD] border border-[#BBD6E0] rounded-lg px-3.5 py-2 focus:outline-none focus:border-[#1557C0]"
                 />
                 <button

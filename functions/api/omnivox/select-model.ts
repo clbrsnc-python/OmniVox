@@ -1,22 +1,18 @@
 import { jsonResponse, type PagesContext } from '../../_shared/cf.ts';
 
-type Provider = 'gemini' | 'groq' | 'openai' | 'claude';
+type Provider = 'gemini' | 'groq';
 type Task = 'text' | 'audio';
 const PROVIDERS: Record<Provider, { url: string; headers: (key: string) => Record<string, string> }> = {
   gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/models', headers: (key) => ({ 'x-goog-api-key': key }) },
   groq: { url: 'https://api.groq.com/openai/v1/models', headers: (key) => ({ Authorization: `Bearer ${key}` }) },
-  openai: { url: 'https://api.openai.com/v1/models', headers: (key) => ({ Authorization: `Bearer ${key}` }) },
-  claude: { url: 'https://api.anthropic.com/v1/models', headers: (key) => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01' }) },
 };
 
 const PREFERRED: Record<Provider, { text: string[]; audio: string[] }> = {
   gemini: { text: ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash'], audio: ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash'] },
-  groq: { text: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'], audio: ['whisper-large-v3-turbo', 'whisper-large-v3', 'distil-whisper-large-v3-en'] },
-  openai: { text: ['gpt-4.1-mini', 'gpt-4o-mini', 'gpt-4.1'], audio: ['gpt-4o-mini-transcribe', 'gpt-4o-transcribe', 'whisper-1'] },
-  claude: { text: ['claude-sonnet-4-5', 'claude-3-7-sonnet-latest'], audio: [] },
+  groq: { text: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'], audio: ['whisper-large-v3', 'whisper-large-v3-turbo'] },
 };
 
-function supportsTask(provider: Provider, task: Task, model: any): boolean {
+function supportsTask(provider: Provider, task: Task, model: any, languageMode?: string): boolean {
   const id = String(model.id || model.name || '').replace(/^models\//, '');
   const lower = id.toLowerCase();
   if (provider === 'gemini') {
@@ -30,7 +26,11 @@ function supportsTask(provider: Provider, task: Task, model: any): boolean {
     // non-chat models (for example Orpheus). A model being listed does not
     // mean it can serve OmniVox's text-structuring chat-completions task.
     if (task === 'audio') {
-      return /^(whisper-large-v3(-turbo)?|distil-whisper-large-v3-en)$/.test(lower);
+      if (!/^(whisper-large-v3|whisper-large-v3-turbo)$/.test(lower)) return false;
+      // Bengali, Hindi and mixed-language recordings use the full multilingual
+      // model only. Never expose English-only Distil Whisper for these modes.
+      if (languageMode && languageMode !== 'English') return lower === 'whisper-large-v3';
+      return true;
     }
     const chatModel =
       /^(llama-|mixtral-|gemma2-|deepseek-)/i.test(lower) ||
@@ -40,11 +40,7 @@ function supportsTask(provider: Provider, task: Task, model: any): boolean {
     const nonChatModel = /(whisper|guard|embed|speech|tts|audio|transcribe|orpheus|canopylabs|playai|parler|voice|asr)/i.test(lower);
     return chatModel && !nonChatModel;
   }
-  if (provider === 'openai') {
-    if (task === 'audio') return /^(whisper-1|gpt-4o(-mini)?-transcribe)$/.test(lower);
-    return /^(gpt-|o[1-9])/.test(lower) && !/(transcribe|audio|realtime|tts|embedding)/i.test(lower);
-  }
-  return task === 'text' && !/(embedding|moderation)/i.test(lower);
+
 }
 
 function modelId(provider: Provider, model: any): string {
@@ -52,7 +48,7 @@ function modelId(provider: Provider, model: any): string {
 }
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
-  let body: { provider?: Provider; apiKey?: string; task?: Task };
+  let body: { provider?: Provider; apiKey?: string; task?: Task; languageMode?: string; mediaType?: 'audio' | 'video' };
   try { body = await context.request.json() as typeof body; }
   catch { return jsonResponse({ ok: false, error: 'Invalid model-selection request.' }, 400); }
 
@@ -62,7 +58,9 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   if (!provider || !(provider in PROVIDERS) || (task !== 'text' && task !== 'audio') || !apiKey || apiKey.length > 512) {
     return jsonResponse({ ok: false, error: 'A connected provider, task, and valid API key are required.' }, 400);
   }
-  if (task === 'audio' && provider === 'claude') return jsonResponse({ ok: false, error: 'Claude does not provide OmniVox audio transcription.' }, 400);
+  if (task === 'audio' && body.mediaType === 'video' && provider !== 'gemini') {
+    return jsonResponse({ ok: false, error: 'Direct MP4 video transcription requires Gemini video-capable models. Groq and OpenAI Whisper accept audio files, not video containers. Choose Gemini or provide an audio-only file.' }, 400);
+  }
 
   try {
     const response = await fetch(PROVIDERS[provider].url, { headers: PROVIDERS[provider].headers(apiKey), cache: 'no-store', signal: AbortSignal.timeout(12000) });
@@ -73,7 +71,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     }
     const payload = await response.json() as { models?: any[]; data?: any[] };
     const available = (provider === 'gemini' ? payload.models || [] : payload.data || [])
-      .filter((model) => supportsTask(provider, task, model))
+      .filter((model) => supportsTask(provider, task, model, body.languageMode))
       .map((model) => modelId(provider, model))
       .filter(Boolean);
     const preferred = PREFERRED[provider][task];

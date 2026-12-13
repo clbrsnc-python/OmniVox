@@ -44,10 +44,10 @@ export const OmniVoxLogo: React.FC<OmniVoxLogoProps> = ({ variant = 'banner' }) 
       </div>
       <div className="flex flex-col justify-center min-w-0">
         <span className="font-brand text-[26px] sm:text-[42px] font-extrabold leading-none tracking-[-0.03em] whitespace-nowrap">
-          <span className="text-[#062430]">Omni</span>
-          <span className="text-[#1557C0]">Vox</span>
+          <span className="text-white drop-shadow-sm">Omni</span>
+          <span className="text-[#75F0F2] drop-shadow-sm">Vox</span>
         </span>
-        <span className="text-xs sm:text-[15px] font-semibold tracking-[0.03em] text-[#2B5160] mt-1.5 whitespace-nowrap">
+        <span className="text-xs sm:text-[15px] font-semibold tracking-[0.03em] text-[#E5FBFF] mt-1.5 whitespace-nowrap">
           Every Word into Work
         </span>
       </div>

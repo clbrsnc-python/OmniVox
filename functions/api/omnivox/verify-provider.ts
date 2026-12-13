@@ -1,6 +1,6 @@
 import { jsonResponse, type PagesContext } from '../../_shared/cf.ts';
 
-type Provider = 'gemini' | 'groq' | 'openai' | 'claude';
+type Provider = 'gemini' | 'groq';
 
 const PROVIDER_CHECKS: Record<Provider, { url: string; headers: (key: string) => Record<string, string> }> = {
   gemini: {
@@ -11,17 +11,7 @@ const PROVIDER_CHECKS: Record<Provider, { url: string; headers: (key: string) =>
     url: 'https://api.groq.com/openai/v1/models',
     headers: (key) => ({ Authorization: `Bearer ${key}` }),
   },
-  openai: {
-    url: 'https://api.openai.com/v1/models',
-    headers: (key) => ({ Authorization: `Bearer ${key}` }),
-  },
-  claude: {
-    url: 'https://api.anthropic.com/v1/models',
-    headers: (key) => ({
-      'x-api-key': key,
-      'anthropic-version': '2023-06-01',
-    }),
-  },
+
 };
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
