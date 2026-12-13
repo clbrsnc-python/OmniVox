@@ -87,7 +87,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
   onPrefillConsumed,
   onUnlockRequired,
 }) => {
-  const [inputTab, setInputTab] = useState<InputTab>('text');
+  const [inputTab, setInputTab] = useState<InputTab>('audio');
   const [userRole, setUserRole] = useState<UserRole>('Faculty');
   const [languageMode, setLanguageMode] = useState<LanguageMode>('Mixed (Bengali+Eng)');
   const [transcriptMode, setTranscriptMode] = useState<TranscriptMode>('Clean');
