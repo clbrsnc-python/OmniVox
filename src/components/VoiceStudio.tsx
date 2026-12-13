@@ -559,10 +559,6 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border-2 border-cyan-200 bg-gradient-to-r from-cyan-50 via-white to-blue-50 px-4 py-3 shadow-sm no-print">
-        <p className="text-sm font-extrabold text-[#073B52]">AI model selection is automatic</p>
-        <p className="mt-1 text-xs leading-5 text-slate-700">OmniVox uses your connected Gemini or Groq key and selects a compatible model for each task. Manage your API key with Provider keys above.</p>
-      </section>
       {/* 3 Compact Interactive Input Mode Cards */}
       <div
         className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 no-print"
