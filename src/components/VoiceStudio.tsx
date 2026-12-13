@@ -1019,7 +1019,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => exportResultAsWordDoc(result)}
+                    onClick={() => exportResultAsWordDoc(result, transcriptDisplay)}
                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-[#F7FBFD] border border-[#BBD6E0] hover:border-slate-300 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -1048,7 +1048,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
               </div>
 
               {/* Dual-Column Strict Separation: Original Transcript vs Parallel English Translation */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+              <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 no-print">
                 {/* Column 1: Original Transcript (Editable with Sync) */}
                 <div className="p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1169,6 +1169,41 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                     ))}
                   </div>
                 </div>
+              </div>
+
+              <div className="print-only px-5 py-3">
+                <h2 className="text-base font-bold mb-2">1. Original Transcript</h2>
+                <table className="w-full border-collapse text-sm mb-6">
+                  <thead><tr className="bg-slate-100">
+                    {transcriptDisplay === 'timestamped' && <th className="border border-slate-400 p-2 text-left">Timestamp</th>}
+                    <th className="border border-slate-400 p-2 text-left">Speaker</th>
+                    <th className="border border-slate-400 p-2 text-left">Transcript</th>
+                  </tr></thead>
+                  <tbody>{result.originalSegments.map((seg) => (
+                    <tr key={`print-original-${seg.id}`}>
+                      {transcriptDisplay === 'timestamped' && <td className="border border-slate-300 p-2 align-top whitespace-nowrap">{seg.timestamp}</td>}
+                      <td className="border border-slate-300 p-2 align-top">{seg.speaker || 'Speaker not identified'}</td>
+                      <td className="border border-slate-300 p-2 align-top font-bengali whitespace-pre-wrap">{transcriptDisplay === 'plain' ? removeEmbeddedTimestamps(seg.text) : seg.text}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+                {result.englishSegments.length > 0 && <>
+                  <h2 className="text-base font-bold mb-2">2. English Translation</h2>
+                  <table className="w-full border-collapse text-sm mb-6">
+                    <thead><tr className="bg-slate-100">
+                      {transcriptDisplay === 'timestamped' && <th className="border border-slate-400 p-2 text-left">Timestamp</th>}
+                      <th className="border border-slate-400 p-2 text-left">Speaker</th>
+                      <th className="border border-slate-400 p-2 text-left">Translation</th>
+                    </tr></thead>
+                    <tbody>{result.englishSegments.map((seg) => (
+                      <tr key={`print-english-${seg.id}`}>
+                        {transcriptDisplay === 'timestamped' && <td className="border border-slate-300 p-2 align-top whitespace-nowrap">{seg.timestamp}</td>}
+                        <td className="border border-slate-300 p-2 align-top">{seg.speaker || 'Speaker not identified'}</td>
+                        <td className="border border-slate-300 p-2 align-top whitespace-pre-wrap">{transcriptDisplay === 'plain' ? removeEmbeddedTimestamps(seg.text) : seg.text}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </>}
               </div>
 
               {/* Section 3: Structured Work Output */}
