@@ -31,9 +31,14 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     const durationSeconds = Number(formData.get('durationSeconds') || 0);
     const sourceLabel = audioEntry.name || 'Voice_Clip.webm';
     const audioProvider = String(formData.get('audioProvider') || '') as 'gemini' | 'groq' | 'openai';
+    const isVideoUpload = audioEntry.type.startsWith('video/');
     const audioModel = String(formData.get('audioModel') || '');
     const textProvider = String(formData.get('textProvider') || '') as 'gemini' | 'groq' | 'openai' | 'claude';
     const textModel = String(formData.get('textModel') || '');
+
+    if (isVideoUpload && audioProvider !== 'gemini') {
+      return jsonResponse({ error: 'This is a video file. Direct video transcription currently requires a Gemini video-capable model. For Groq or OpenAI Whisper, upload an audio-only file.' }, 400);
+    }
 
     if (!audioKey || !textKey || !['gemini', 'groq', 'openai'].includes(audioProvider) || !['gemini', 'groq', 'openai', 'claude'].includes(textProvider) || !audioModel || !textModel) {
       return jsonResponse({ error: 'Unlock your vault and select connected audio and text providers with models.' }, 401);
