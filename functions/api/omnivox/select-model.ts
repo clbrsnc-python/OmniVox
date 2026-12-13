@@ -56,7 +56,7 @@ function modelId(provider: Provider, model: any): string {
 }
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
-  let body: { provider?: Provider; apiKey?: string; task?: Task; languageMode?: string };
+  let body: { provider?: Provider; apiKey?: string; task?: Task; languageMode?: string; mediaType?: 'audio' | 'video' };
   try { body = await context.request.json() as typeof body; }
   catch { return jsonResponse({ ok: false, error: 'Invalid model-selection request.' }, 400); }
 
@@ -67,6 +67,9 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     return jsonResponse({ ok: false, error: 'A connected provider, task, and valid API key are required.' }, 400);
   }
   if (task === 'audio' && provider === 'claude') return jsonResponse({ ok: false, error: 'Claude does not provide OmniVox audio transcription.' }, 400);
+  if (task === 'audio' && body.mediaType === 'video' && provider !== 'gemini') {
+    return jsonResponse({ ok: false, error: 'Direct MP4 video transcription requires Gemini video-capable models. Groq and OpenAI Whisper accept audio files, not video containers. Choose Gemini or provide an audio-only file.' }, 400);
+  }
 
   try {
     const response = await fetch(PROVIDERS[provider].url, { headers: PROVIDERS[provider].headers(apiKey), cache: 'no-store', signal: AbortSignal.timeout(12000) });
