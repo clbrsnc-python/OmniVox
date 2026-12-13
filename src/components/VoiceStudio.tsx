@@ -25,11 +25,11 @@ import { SAMPLE_PRESETS } from '../data/dossierData.ts';
 import { AI_PROVIDERS, type AIProvider } from '../types/aiProviders.ts';
 import { getProviderKey } from '../utils/secureKeyVault.ts';
 type ModelTask = 'text' | 'audio';
-async function selectAvailableModel(provider: AIProvider, task: ModelTask, apiKey: string, languageMode?: LanguageMode): Promise<string> {
+async function selectAvailableModel(provider: AIProvider, task: ModelTask, apiKey: string, languageMode?: LanguageMode, mediaType?: 'audio' | 'video'): Promise<string> {
   const response = await fetch('/api/omnivox/select-model', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ provider, task, apiKey, languageMode }),
+    body: JSON.stringify({ provider, task, apiKey, languageMode, mediaType }),
     cache: 'no-store',
   });
   const data = await response.json() as { ok?: boolean; model?: string; error?: string };
@@ -351,7 +351,7 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
         if (!textProvider) throw new Error('Choose a text provider for structuring the transcript.');
         const audioKey = await obtainProviderKey(audioProvider);
         const textKey = await obtainProviderKey(textProvider);
-        const chosenAudioModel = await selectAvailableModel(audioProvider, 'audio', audioKey, languageMode);
+        const chosenAudioModel = await selectAvailableModel(audioProvider, 'audio', audioKey, languageMode, selectedFile?.type.startsWith('video/') ? 'video' : 'audio');
         setAudioModel(chosenAudioModel);
         localStorage.setItem('omnivox_audio_model', chosenAudioModel);
         const chosenTextModel = await selectAvailableModel(textProvider, 'text', textKey);
@@ -1105,10 +1105,10 @@ export const VoiceStudio: React.FC<VoiceStudioProps> = ({
                 <div className="p-5 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-slate-900">
-                      1. Original Transcript
+                      1. Original Transcript · Unaltered speech recognition
                     </h3>
                     <span className="text-xs text-slate-500 no-print">
-                      Click any line to edit & sync English
+                      ASR source text · AI translation and notes are separate
                     </span>
                   </div>
 
