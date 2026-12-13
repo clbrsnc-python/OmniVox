@@ -845,7 +845,7 @@ GROUNDING AND RELEVANCE:
 9. Completely unrelated requests (poems, general trivia, unrelated essays) are out of scope. Politely say this assistant answers questions about the supplied recording/transcript.
 10. Inaudible speech: never guess missing words. Preserve the relevant [inaudible] marker and explain that the speech is unclear.
 11. External current rules/policies not covered by the transcript must be identified as absent; do not invent updates or substitute generic directions.
-12. Respond in the language of the question. For Bengali, use clean Standard Bengali Unicode script, never Romanized Bengali or Devanagari. Keep answers concise, helpful, and grounded.`;;
+12. Respond in the language of the question. For Bengali, use clean Standard Bengali Unicode script, never Romanized Bengali or Devanagari. Keep answers concise, helpful, and grounded.`;
 
   const response = await ai.models.generateContent({
     model: params.model || 'gemini-3.5-flash-lite',
