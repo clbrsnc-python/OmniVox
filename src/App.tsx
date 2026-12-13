@@ -172,6 +172,22 @@ export default function App() {
         </div>
       </main>
 
+      <footer className="mt-auto w-full bg-gradient-to-r from-[#073B52] via-[#075A73] to-[#087F8C] px-4 py-5 text-white shadow-[0_-8px_24px_rgba(0,0,0,0.16)] sm:px-6 lg:px-8 no-print">
+        <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 text-center">
+          <p className="max-w-4xl text-xs leading-6 text-cyan-50 sm:text-sm">
+            <span className="mr-2 inline-flex rounded-full border border-cyan-200/50 bg-white/10 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-cyan-100">Note</span>
+            AI model selection is automatic. OmniVox uses your connected Gemini or Groq key and selects a compatible model for each task. Manage your API key using <span className="font-extrabold text-[#FDE68A]">Provider keys</span> above.
+          </p>
+          <div className="h-px w-full max-w-5xl bg-cyan-100/25" />
+          <div className="flex flex-col items-center justify-center gap-2 text-sm sm:flex-row sm:gap-3 sm:text-base">
+            <span className="font-bold tracking-wide text-white">© 2026 <span className="mx-1 text-cyan-200">|</span> OmniVox</span>
+            <span className="hidden text-cyan-200 sm:inline">•</span>
+            <span className="text-cyan-50">Designed &amp; Developed by</span>
+            <span className="rounded-lg border border-[#FDE047]/70 bg-[#FDE047] px-3 py-1.5 text-sm font-black tracking-wide text-[#073B52] shadow-md sm:text-base">Dr Joydip Chandra</span>
+          </div>
+        </div>
+      </footer>
+
       {showVaultPrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#061D2A]/75 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Unlock provider key">
           <div className="relative max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-gradient-to-br from-[#F1FAFC] to-white p-3 shadow-2xl sm:p-6">
